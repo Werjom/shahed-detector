@@ -1,0 +1,25 @@
+__pycache__/
+*.pyc
+data/
+.venv/
+build
+.env
+tools/local.env
+
+# сборки
+*.apk
+*.aab
+firmware/out/
+app/build/
+app/.dart_tool/
+
+# ключи подписи Android и локальные пути
+*.jks
+*.keystore
+key.properties
+local.properties
+
+# IDE
+.idea/
+*.iml
+.vscode/

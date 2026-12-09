@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Архив звука</title>
+<style>
+:root {
+  --bg: #0f1115; --panel: #171a21; --line: #262b36; --text: #e6e8ee; --muted: #8a92a6; --accent: #6ea8fe;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+main { max-width: 1400px; margin: 0 auto; padding: 12px 16px 60px; }
+nav { display: flex; gap: 4px; align-items: center; margin-bottom: 12px; }
+nav a { color: var(--muted); text-decoration: none; padding: 7px 14px; border-radius: 8px; font-weight: 600; }
+nav a.on { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
+nav .sp { flex: 1; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+button { background: #232834; color: var(--text); border: 1px solid #323948; border-radius: 7px; padding: 6px 11px; font: inherit; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { background: var(--accent); color: #0b1020; border-color: var(--accent); }
+button.primary { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }
+button:disabled { opacity: .4; cursor: default; }
+select, input[type=text], input[type=number], input[type=datetime-local] { background: #11141a; border: 1px solid #323948; color: var(--text); border-radius: 6px; padding: 5px 8px; font: inherit; }
+.wrap { position: relative; user-select: none; }
+#ov { display: block; width: 100%; height: 160px; cursor: crosshair; border-radius: 8px; background: #07090c; }
+#dspec { display: block; width: 100%; height: 256px; border-radius: 8px; background: #07090c; }
+#dov { position: absolute; left: 0; top: 0; width: 100%; height: 256px; cursor: crosshair; }
+.tip { position: absolute; pointer-events: none; background: #000c; border: 1px solid #333; border-radius: 6px; padding: 3px 7px; font-size: 12px; white-space: nowrap; transform: translate(-50%, -110%); }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #232834; white-space: nowrap; }
+.chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, #888); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 950px) { .grid { grid-template-columns: 1fr; } }
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 6px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.bar { height: 10px; background: #0b0d12; border-radius: 5px; overflow: hidden; position: relative; min-width: 80px; }
+.bar i { display: block; height: 100%; border-radius: 5px; }
+.bar .thr { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #fff6; }
+.verdict { font-size: 22px; font-weight: 800; }
+.feats { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.feats b { color: var(--muted); font-weight: 500; margin-right: 4px; }
+.selbox { border: 1px dashed #3a4252; border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+.note-in { background: transparent; border: 1px solid transparent; color: var(--text); font: inherit; padding: 3px 6px; border-radius: 6px; width: 100%; }
+.note-in:hover, .note-in:focus { border-color: #323948; background: #11141a; outline: none; }
+.tablewrap { overflow-x: auto; }
+#ov, #dov { touch-action: none; }
+nav { flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid #323948; border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; }
+@media (pointer: coarse) {
+  button { padding: 9px 13px; font-size: 15px; }
+  button.small { padding: 7px 11px; }
+  .kbdhint { display: none; }
+  select, input[type=text] { font-size: 16px; }  /* iOS не зумит страницу при вводе */
+  main { padding: 10px 10px 60px; }
+}
+@media (pointer: fine) { .touchhint { display: none; } }
+kbd { background: #232834; border: 1px solid #323948; border-radius: 4px; padding: 0 5px; font-size: 11px; }
+</style>
+</head>
+<body>
+<main>
+  <div id="nav"></div>
+
+  <div class="card">
+    <div class="row">
+      <span class="muted">Период:</span>
+      <button data-h="1">1 ч</button><button data-h="3">3 ч</button><button data-h="10" class="on">10 ч</button><button data-h="24">24 ч</button>
+      <span class="muted" style="margin-left:10px">или с</span><input type="datetime-local" id="from" step="60">
+      <span class="muted">по</span><input type="datetime-local" id="to" step="60">
+      <button onclick="customRange()">Показать</button>
+      <span style="flex:1"></span>
+      <label class="small muted"><input type="checkbox" id="follow" checked> обновлять (живой край)</label>
+    </div>
+    <div class="muted small" id="info" style="margin-top:6px">—</div>
+    <div class="row" style="margin-top:12px">
+      <h2 style="margin:0">Обзор</h2>
+      <span class="muted small kbdhint">тяни — открыть участок · колесо — зум · Shift+колесо — сдвиг</span>
+      <span class="muted small touchhint">два пальца — зум · палец — листать (или выделить участок в режиме ▭) · тап — открыть</span>
+      <span style="flex:1"></span>
+      <button class="small" onclick="ovZoom(1.6)">−</button><button class="small" onclick="ovZoom(1/1.6)">+</button>
+      <button class="small" onclick="ovZoomToView()" title="приблизить обзор к открытому участку">к участку</button>
+      <button class="small" onclick="setPeriod()">весь период</button>
+    </div>
+    <div style="height:8px"></div>
+    <div class="wrap" id="ovwrap"><canvas id="ov"></canvas><div class="tip" id="ovtip" hidden></div></div>
+    <div class="row small muted" style="margin-top:6px" id="legend"></div>
+  </div>
+
+  <h2 id="dtitle">Участок</h2>
+  <div class="card">
+    <div class="row" style="margin-bottom:8px">
+      <button onclick="shiftView(-0.5)" title="назад на половину окна">◀</button>
+      <button onclick="shiftView(0.5)" title="вперёд на половину окна">▶</button>
+      <button onclick="zoomView(2)" title="шире">−</button>
+      <button onclick="zoomView(0.5)" title="уже">+</button>
+      <span class="seg" title="что делает палец на телефоне/планшете"><button id="mPan" class="on" onclick="setTouchMode('pan')">✋ листать</button><button id="mSel" onclick="setTouchMode('select')">▭ выделять</button></span>
+      <span class="muted small">Окно:</span>
+      <button class="small" onclick="setWin(60)">1 мин</button><button class="small" onclick="setWin(300)">5 мин</button><button class="small" onclick="setWin(900)">15 мин</button><button class="small" onclick="setWin(1800)">30 мин</button>
+      <span style="flex:1"></span>
+      <span class="muted small">скорость</span>
+      <select id="rate"><option>1</option><option>1.5</option><option>2</option><option>3</option></select>
+      <span class="muted small">громкость</span><input type="range" id="vol" min="0" max="1" step="0.05" value="1" style="width:90px">
+    </div>
+    <div class="wrap"><canvas id="dspec"></canvas><canvas id="dov"></canvas><div class="tip" id="dtip" hidden></div></div>
+    <div class="row small muted" style="margin-top:6px">
+      <span class="kbdhint">Тяни — выделить · клик — слушать отсюда · колесо — зум · Shift+колесо или <kbd>←</kbd><kbd>→</kbd> — сдвиг · <kbd>+</kbd><kbd>−</kbd> — зум · <kbd>Пробел</kbd> — пауза</span>
+      <span class="touchhint">Два пальца — зум · палец — листать или выделять (переключатель сверху) · тап — слушать отсюда · двойной тап — приблизить</span>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="bPlaySel" onclick="playSel()" disabled>▶ Слушать выделенное</button>
+      <button onclick="playFrom(view.t0)">▶ С начала окна</button>
+      <button onclick="stopPlay()">■ Стоп</button>
+      <span class="muted small" id="playinfo"></span>
+    </div>
+
+    <div class="selbox" id="selbox" hidden>
+      <div class="row"><b id="seltxt">—</b><span style="flex:1"></span><button class="small" onclick="clearSel()">снять выделение</button></div>
+      <div class="row" style="margin-top:8px">
+        <button class="primary" onclick="evaluate()">Оценить: что это было?</button>
+        <span class="muted small">сравнит участок со всеми шаблонами</span>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <span class="muted small" style="width:110px">Шаблон:</span>
+        <input type="text" id="tplName" placeholder="название, напр. «Мотоцикл по улице 3:12»" style="flex:1;min-width:220px">
+        <select id="tplLabel"></select>
+        <button onclick="makeTemplate()">Создать шаблон</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <span class="muted small" style="width:110px">Метка:</span>
+        <select id="markKind">
+          <option value="loud">Громко</option><option value="attention">Обрати внимание</option>
+          <option value="similar">Похоже на…</option><option value="note">Заметка</option>
+        </select>
+        <select id="markLabel"><option value="">— класс —</option></select>
+        <input type="text" id="markNote" placeholder="комментарий (необязательно)" style="flex:1;min-width:180px">
+        <button onclick="addMark()">Поставить метку</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <span class="muted small" style="width:110px">Клип:</span>
+        <select id="clipLabel"><option value="">без метки</option></select>
+        <button onclick="saveClip()">Сохранить как клип</button>
+        <span class="muted small">(появится в отладке и в «Из клипа»)</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="evalWrap" hidden>
+    <h2>Оценка участка</h2>
+    <div class="card" id="evalCard"></div>
+  </div>
+
+  <h2>Метки <span class="muted small" id="mcount"></span></h2>
+  <div class="card tablewrap">
+    <table><thead><tr><th>Когда</th><th>Тип</th><th>Класс</th><th>Комментарий</th><th></th></tr></thead><tbody id="marks"></tbody></table>
+  </div>
+</main>
+
+<script src="/nav.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const DPR = devicePixelRatio || 1;
+const KIND = { loud: ['Громко', '#ff6b6b'], attention: ['Обрати внимание', '#ffd166'], similar: ['Похоже на…', '#c77dff'], note: ['Заметка', '#9aa3b5'] };
+let LABELS = {}, COLORS = {}, THR = 70, INFO = null;
+let range = { t0: 0, t1: 0 }, OV = null, view = { t0: 0, t1: 0 }, sel = null, MARKS = [];
+const col = l => COLORS[l] || '#555';
+const fmtT = (t, sec = true) => new Date(t * 1000).toLocaleTimeString('ru-RU', sec ? {} : { hour: '2-digit', minute: '2-digit' });
+const fmtDT = t => new Date(t * 1000).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const fmtDur = s => s < 60 ? `${s.toFixed(1)} с` : s < 3600 ? `${Math.floor(s / 60)} мин ${Math.round(s % 60)} с` : `${(s / 3600).toFixed(1)} ч`;
+
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  if (!r.ok) { alert(await r.text()); throw new Error(r.status); }
+  return r.json();
+}
+
+// ---------- инфо и период ----------
+async function loadInfo() {
+  INFO = await api('GET', '/api/archive/info');
+  LABELS = INFO.labels; COLORS = INFO.colors; THR = INFO.threshold;
+  const have = INFO.start ? (INFO.end - INFO.start) / 3600 : 0;
+  const T = INFO.tiers, gb = b => b > 1e9 ? (b / 1e9).toFixed(1) + ' ГБ' : Math.round(b / 1e6) + ' МБ';
+  $('info').innerHTML = `в архиве ${have.toFixed(1)} ч · сырые ${T.raw.hours.toFixed(1)} ч (${gb(T.raw.bytes)}) · сжатые ${(T.opus.hours + T.flac.hours).toFixed(1)} ч (${gb(T.opus.bytes + T.flac.bytes)}) · ` +
+    `<a href="#" onclick="setHours();return false" style="color:var(--accent)" title="сырым — последние N часов, потом сжатие Opus (с метками — FLAC без потерь)">сырым ${INFO.hours} ч, всего ${INFO.days} дн</a>`;
+  const opts = Object.entries(LABELS).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
+  if (!$('tplLabel').options.length) {
+    $('tplLabel').innerHTML = opts; $('markLabel').innerHTML += opts; $('clipLabel').innerHTML += opts;
+    $('legend').innerHTML = 'класс (выше порога): ' + Object.entries(LABELS).map(([k, n]) => `<span class="chip" style="--c:${col(k)}">${esc(n)}</span>`).join(' ') +
+      ' · <span class="chip" style="--c:#f25555">официальная тревога</span> · метки: ' + Object.values(KIND).map(([n, c]) => `<span class="chip" style="--c:${c}">${n}</span>`).join(' ');
+  }
+}
+async function setHours() {
+  const h = prompt('Сколько часов держать СЫРЫМ (быстро, 115 МБ/ч ≈ 2,8 ГБ/сутки)?', INFO.hours);
+  if (h === null) return;
+  const d = prompt('Сколько ДНЕЙ хранить всего (старше — сжато Opus ≈ 0,5 ГБ/сутки; куски с метками — FLAC без потерь)?', INFO.days);
+  if (d === null) return;
+  await api('POST', '/api/archive/hours', { hours: +h, days: +d }); loadInfo();
+}
+let periodH = 10;
+document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-h]').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  periodH = +b.dataset.h; $('follow').checked = true; setPeriod();
+});
+function setPeriod() { const now = Date.now() / 1000; range = { t0: now - periodH * 3600, t1: now }; loadOverview(); }
+function toLocalInput(t) { const d = new Date(t * 1000); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
+function customRange() {
+  const a = new Date($('from').value).getTime() / 1000, b = new Date($('to').value).getTime() / 1000;
+  if (!(b > a)) return alert('Проверь даты');
+  document.querySelectorAll('[data-h]').forEach(x => x.classList.remove('on'));
+  $('follow').checked = false; range = { t0: a, t1: b }; loadOverview();
+}
+
+// ---------- обзор ----------
+const ov = $('ov');
+let ovOff = null, ovMel = null, ovTimer = 0, ALERTS = [];
+async function loadOverview() {
+  $('from').value = toLocalInput(range.t0); $('to').value = toLocalInput(range.t1);
+  const bins = Math.min(4000, Math.round(ov.clientWidth * DPR)), req = { ...range };
+  const d = await api('GET', `/api/archive/overview?from=${req.t0}&to=${req.t1}&bins=${bins}`);
+  if (req.t0 !== range.t0 || req.t1 !== range.t1) return;  // пока грузили — уже зумнули дальше
+  OV = d;
+  ovMel = new Uint8Array(OV.mel.match(/../g)?.map(h => parseInt(h, 16)) || []);
+  const n = OV.bins, img = new ImageData(n, 32);
+  for (let i = 0; i < n; i++) for (let r = 0; r < 32; r++) {
+    const has = OV.has[i], [R, G, B] = pal(has ? ovMel[i * 32 + (31 - r)] : 0), o = (r * n + i) * 4;
+    img.data[o] = has ? R : 12; img.data[o + 1] = has ? G : 14; img.data[o + 2] = has ? B : 20; img.data[o + 3] = 255;
+  }
+  ovOff = new OffscreenCanvas(n, 32); ovOff.getContext('2d').putImageData(img, 0, 0);
+  MARKS = await api('GET', `/api/marks?from=${range.t0}&to=${range.t1}`);
+  ALERTS = await api('GET', `/api/alert/history?from=${range.t0}&to=${range.t1}`);
+  drawOverview(); renderMarks();
+}
+function scheduleOverview() { clearTimeout(ovTimer); ovTimer = setTimeout(loadOverview, 250); }
+function drawOverview() {
+  if (!OV) return;
+  const W = ov.width = ov.clientWidth * DPR, H = ov.height = 160 * DPR, g = ov.getContext('2d');
+  const STRIP = 12 * DPR, MK = 10 * DPR, SH = H - STRIP - MK - 14 * DPR, top = MK + STRIP;
+  g.fillStyle = '#07090c'; g.fillRect(0, 0, W, H);
+  // данные загружены для OV.t0..OV.t1, рисуем в текущем range (мгновенный зум до подгрузки)
+  const n = OV.bins, bt = (OV.t1 - OV.t0) / n, bw = Math.max(1, W * bt / (range.t1 - range.t0));
+  const a = Math.max(range.t0, OV.t0), b = Math.min(range.t1, OV.t1);
+  if (b > a && ovOff) {
+    const sx = (a - OV.t0) / bt, sw = (b - a) / bt;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(ovOff, sx, 0, sw, 32, tx(a, range, W), top, tx(b, range, W) - tx(a, range, W), SH);
+  }
+  const i0 = Math.max(0, Math.floor((range.t0 - OV.t0) / bt)), i1 = Math.min(n, Math.ceil((range.t1 - OV.t0) / bt));
+  // полоса классов
+  for (let i = i0; i < i1; i++) {
+    if (!OV.has[i]) continue;
+    const l = OV.label[i], s = OV.score[i];
+    g.fillStyle = l && s >= THR ? col(l) : '#252a35';
+    g.fillRect(tx(OV.t0 + i * bt, range, W), MK, Math.ceil(bw), STRIP - 2 * DPR);
+  }
+  // уровень
+  g.strokeStyle = '#3ecf8ecc'; g.lineWidth = 1.2 * DPR; g.beginPath(); let pen = false;
+  for (let i = i0; i < i1; i++) {
+    const v = OV.level[i];
+    if (v == null) { pen = false; continue; }
+    const x = tx(OV.t0 + (i + 0.5) * bt, range, W), y = top + SH - Math.max(0, Math.min(1, (v + 90) / 80)) * SH;
+    pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true;
+  }
+  g.stroke();
+  // метки
+  for (const m of MARKS) {
+    const x0 = tx(m.t0, range, W), x1 = Math.max(x0 + 3 * DPR, tx(m.t1, range, W));
+    g.fillStyle = KIND[m.kind]?.[1] || '#fff'; g.fillRect(x0, 0, x1 - x0, MK - 2 * DPR);
+  }
+  // официальные тревоги: красная рамка сверху и снизу спектра
+  for (const a of ALERTS) {
+    const x0 = Math.max(0, tx(a.t0, range, W)), x1 = Math.min(W, tx(a.t1 || Date.now() / 1000, range, W));
+    if (x1 <= x0) continue;
+    g.fillStyle = '#f2555522'; g.fillRect(x0, top, x1 - x0, SH);
+    g.fillStyle = '#f25555'; g.fillRect(x0, top, x1 - x0, 3 * DPR); g.fillRect(x0, top + SH - 3 * DPR, x1 - x0, 3 * DPR);
+  }
+  // окно просмотра
+  if (view.t1 > view.t0) {
+    const a = tx(view.t0, range, W), b = tx(view.t1, range, W);
+    g.strokeStyle = '#6ea8fe'; g.lineWidth = 2 * DPR; g.strokeRect(a, 1, Math.max(2, b - a), H - 16 * DPR);
+    g.fillStyle = '#6ea8fe18'; g.fillRect(a, 0, b - a, H - 14 * DPR);
+  }
+  // шкала времени
+  g.fillStyle = '#ffffff88'; g.font = `${10 * DPR}px sans-serif`;
+  const span = range.t1 - range.t0, step = [5, 10, 30, 60, 120, 300, 600, 1800, 3600, 7200, 10800].find(s => span / s <= 14) || 21600;
+  for (let t = Math.ceil(range.t0 / step) * step; t < range.t1; t += step) {
+    const x = tx(t, range, W); g.fillRect(x, H - 14 * DPR, 1, 4 * DPR); g.fillText(fmtT(t, step < 60), x + 2, H - 3 * DPR);
+  }
+}
+// зум/сдвиг обзора
+function ovSet(t0, t1) {
+  const span = Math.min(72 * 3600, Math.max(120, t1 - t0)), c = (t0 + t1) / 2;
+  range = { t0: c - span / 2, t1: c + span / 2 };
+  $('follow').checked = false; document.querySelectorAll('[data-h]').forEach(x => x.classList.remove('on'));
+  $('from').value = toLocalInput(range.t0); $('to').value = toLocalInput(range.t1);
+  drawOverview(); scheduleOverview();
+}
+function ovZoom(k, tc) {
+  const span = range.t1 - range.t0; tc = tc ?? (range.t0 + range.t1) / 2;
+  const f = (tc - range.t0) / span, ns = Math.min(72 * 3600, Math.max(120, span * k));
+  ovSet(tc - f * ns, tc - f * ns + ns);
+}
+function ovZoomToView() { const w = view.t1 - view.t0; ovSet(view.t0 - w * 2, view.t1 + w * 2); }
+ov.addEventListener('wheel', e => {
+  e.preventDefault();
+  const W = ov.clientWidth, span = range.t1 - range.t0, pan = e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY);
+  if (pan) { const d = (e.shiftKey ? e.deltaY : e.deltaX) / W * span; ovSet(range.t0 + d, range.t1 + d); }
+  else ovZoom(Math.exp(e.deltaY * 0.0015), xt(e.offsetX, range, W));
+}, { passive: false });
+const tx = (t, r, W) => (t - r.t0) / (r.t1 - r.t0) * W;
+const xt = (x, r, W) => r.t0 + x / W * (r.t1 - r.t0);
+const PAL = (() => {
+  const st = [[0, [0, 0, 4]], [.25, [60, 15, 110]], [.5, [160, 40, 110]], [.75, [245, 120, 40]], [1, [252, 250, 180]]], p = [];
+  for (let i = 0; i < 256; i++) { const t = i / 255; for (let k = 0; k < st.length - 1; k++) { const [t0, c0] = st[k], [t1, c1] = st[k + 1]; if (t <= t1) { const f = (t - t0) / (t1 - t0); p.push(c0.map((c, j) => Math.round(c + (c1[j] - c) * f))); break; } } }
+  return p;
+})();
+const pal = v => PAL[v];
+
+// выбор окна на обзоре
+function ovPick(x0, x1, final) {
+  const W = ov.clientWidth;
+  if (!final) { drawOverview(); const g = ov.getContext('2d'); g.fillStyle = '#ffffff22'; g.fillRect(Math.min(x0, x1) * DPR, 0, Math.abs(x1 - x0) * DPR, ov.height); return; }
+  let t0 = xt(Math.min(x0, x1), range, W), t1 = xt(Math.max(x0, x1), range, W);
+  if (t1 - t0 < 20) { const c = (t0 + t1) / 2, w = Math.max(60, view.t1 - view.t0 || 300); t0 = c - w / 2; t1 = c + w / 2; }
+  if (t1 - t0 > 1800) t1 = t0 + 1800;
+  $('follow').checked = false;
+  setView(t0, t1);
+}
+gestures(ov, {
+  getRange: () => range, setRange: (a, b) => ovSet(a, b),
+  onSelect: ovPick,
+  onTap: x => ovPick(x, x, true),
+  onDoubleTap: x => ovZoom(0.5, xt(x, range, ov.clientWidth)),
+  onHover: x => {
+    if (!OV) return;
+    const W = ov.clientWidth, t = xt(x, range, W), i = Math.floor((t - OV.t0) / (OV.t1 - OV.t0) * OV.bins), l = OV.label[i], s = OV.score[i];
+    const tip = $('ovtip'); tip.hidden = false; tip.style.left = x + 'px'; tip.style.top = '14px';
+    tip.textContent = `${fmtT(t)}` + (OV.has[i] ? ` · ${OV.level[i]} дБ · ${l ? LABELS[l] + ' ' + Math.round(s) + '%' : '—'}` : ' · нет записи');
+  },
+  onLeave: () => $('ovtip').hidden = true,
+});
+
+// ---------- детальный участок ----------
+const dspec = $('dspec'), dov = $('dov');
+let specImg = null, specRange = null, specTimer = 0;
+function setView(t0, t1) {
+  const span = Math.min(1800, Math.max(2, t1 - t0)), c = (t0 + t1) / 2;
+  view = { t0: c - span / 2, t1: c + span / 2 };
+  $('dtitle').textContent = `Участок ${fmtDT(view.t0)} — ${fmtT(view.t1)} (${fmtDur(span)})`;
+  drawSpec(); drawOverview(); drawDetail();
+  clearTimeout(specTimer); specTimer = setTimeout(loadSpec, 180);
+}
+function loadSpec() {
+  const req = { ...view }, w = Math.min(4000, Math.round(dspec.clientWidth * DPR)), im = new Image();
+  im.onload = () => { if (req.t0 === view.t0 && req.t1 === view.t1) { specImg = im; specRange = req; drawSpec(); } };
+  im.src = `/api/archive/spec.png?from=${req.t0}&to=${req.t1}&w=${w}`;
+}
+function drawSpec() {
+  const W = dspec.width = dspec.clientWidth * DPR, H = dspec.height = 256 * DPR, g = dspec.getContext('2d');
+  g.fillStyle = '#07090c'; g.fillRect(0, 0, W, H);
+  if (!specImg || !specRange) return;
+  // растягиваем уже загруженную картинку под новое окно, пока грузится чёткая
+  const iw = specImg.naturalWidth, ih = specImg.naturalHeight, rs = specRange.t1 - specRange.t0;
+  const a = Math.max(view.t0, specRange.t0), b = Math.min(view.t1, specRange.t1);
+  if (b <= a) return;
+  g.drawImage(specImg, (a - specRange.t0) / rs * iw, 0, (b - a) / rs * iw, ih, tx(a, view, W), 0, tx(b, view, W) - tx(a, view, W), H);
+}
+function shiftView(k) { const w = view.t1 - view.t0; setView(view.t0 + k * w, view.t1 + k * w); }
+function zoomView(k, tc) {
+  const w = view.t1 - view.t0; tc = tc ?? (view.t0 + view.t1) / 2;
+  const f = (tc - view.t0) / w, nw = Math.min(1800, Math.max(2, w * k));
+  setView(tc - f * nw, tc - f * nw + nw);
+}
+function setWin(s) { const c = sel ? (sel.t0 + sel.t1) / 2 : (view.t0 + view.t1) / 2; setView(c - s / 2, c + s / 2); }
+dov.addEventListener('wheel', e => {
+  e.preventDefault();
+  const W = dov.clientWidth, w = view.t1 - view.t0, pan = e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY);
+  if (pan) { const d = (e.shiftKey ? e.deltaY : e.deltaX) / W * w; setView(view.t0 + d, view.t1 + d); }
+  else zoomView(Math.exp(e.deltaY * 0.0015), xt(e.offsetX, view, W));
+}, { passive: false });
+addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); shiftView(-0.2); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); shiftView(0.2); }
+  else if (e.key === '+' || e.key === '=') zoomView(0.7);
+  else if (e.key === '-' || e.key === '_') zoomView(1 / 0.7);
+});
+
+function drawDetail() {
+  const W = dov.width = dov.clientWidth * DPR, H = dov.height = 256 * DPR, g = dov.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  // метки
+  for (const m of MARKS) {
+    if (m.t1 < view.t0 || m.t0 > view.t1) continue;
+    const a = tx(m.t0, view, W), b = Math.max(a + 3 * DPR, tx(m.t1, view, W)), c = KIND[m.kind]?.[1] || '#fff';
+    g.fillStyle = c + '30'; g.fillRect(a, 0, b - a, H);
+    g.fillStyle = c; g.fillRect(a, 0, b - a, 4 * DPR);
+    g.font = `${11 * DPR}px sans-serif`;
+    g.fillText(KIND[m.kind][0] + (m.label ? ': ' + LABELS[m.label] : '') + (m.note ? ' — ' + m.note : ''), a + 3 * DPR, 16 * DPR);
+  }
+  // выделение
+  if (sel) {
+    const a = tx(sel.t0, view, W), b = tx(sel.t1, view, W);
+    g.fillStyle = '#6ea8fe33'; g.fillRect(a, 0, b - a, H);
+    g.strokeStyle = '#6ea8fe'; g.lineWidth = 2 * DPR; g.strokeRect(a, 1, b - a, H - 2);
+  }
+  // шкала
+  const span = view.t1 - view.t0, step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find(s => span / s <= 12) || 600;
+  g.fillStyle = '#ffffffaa'; g.font = `${10 * DPR}px sans-serif`;
+  for (let t = Math.ceil(view.t0 / step) * step; t < view.t1; t += step) {
+    const x = tx(t, view, W); g.fillRect(x, H - 8 * DPR, 1, 8 * DPR);
+    g.fillText(fmtT(t) + (step < 1 ? '.' + Math.round((t % 1) * 10) % 10 : ''), x + 2, H - 10 * DPR);
+  }
+  // плейхед
+  if (audio && !audio.paused && play) {
+    const t = play.t0 + audio.currentTime;
+    if (t >= view.t0 && t <= view.t1) { const x = tx(t, view, W); g.fillStyle = '#fff'; g.fillRect(x - DPR, 0, 2 * DPR, H); }
+  }
+}
+gestures(dov, {
+  getRange: () => view, setRange: (a, b) => setView(a, b),
+  onSelect: (x0, x1, final) => {
+    const W = dov.clientWidth;
+    sel = { t0: xt(Math.min(x0, x1), view, W), t1: xt(Math.max(x0, x1), view, W) };
+    final ? showSel() : drawDetail();
+  },
+  onTap: x => playFrom(xt(x, view, dov.clientWidth)),
+  onDoubleTap: x => zoomView(0.5, xt(x, view, dov.clientWidth)),
+  onHover: x => {
+    const W = dov.clientWidth, tip = $('dtip'), t = xt(x, view, W); tip.hidden = false; tip.style.left = x + 'px'; tip.style.top = '30px';
+    tip.textContent = fmtT(t) + '.' + String(Math.floor((t % 1) * 10));
+  },
+  onLeave: () => $('dtip').hidden = true,
+});
+function showSel() {
+  $('selbox').hidden = !sel; $('bPlaySel').disabled = !sel;
+  if (sel) $('seltxt').textContent = `Выделено: ${fmtT(sel.t0)} — ${fmtT(sel.t1)} (${fmtDur(sel.t1 - sel.t0)})`;
+  drawDetail();
+}
+function clearSel() { sel = null; showSel(); }
+
+// Жесты. Мышь: тянуть — выделение, колесо — зум (обработчики wheel выше).
+// Палец: тянуть — листать (или выделять в режиме ▭), два пальца — зум+сдвиг, тап — действие, двойной тап — приблизить.
+let touchMode = 'pan';
+function setTouchMode(m) { touchMode = m; $('mPan').classList.toggle('on', m === 'pan'); $('mSel').classList.toggle('on', m === 'select'); }
+function gestures(el, o) {
+  const pts = new Map();
+  let st = null, lastTap = 0, lastTapX = 0, tapTimer = 0;
+  const X = e => e.clientX - el.getBoundingClientRect().left;
+  el.addEventListener('pointerdown', e => {
+    el.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, X(e));
+    if (pts.size === 1) st = { x: X(e), r: { ...o.getRange() }, touch: e.pointerType !== 'mouse', moved: false };
+    else if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      st = { pinch: true, d: Math.max(20, Math.abs(a - b)), c: (a + b) / 2, r: { ...o.getRange() } };
+    }
+  });
+  el.addEventListener('pointermove', e => {
+    const x = X(e);
+    if (!pts.has(e.pointerId)) { if (e.pointerType === 'mouse') o.onHover && o.onHover(x); return; }
+    pts.set(e.pointerId, x);
+    if (!st) return;
+    const W = el.clientWidth;
+    if (st.pinch) {
+      if (pts.size < 2) return;
+      const [a, b] = [...pts.values()], d = Math.max(20, Math.abs(a - b)), c = (a + b) / 2;
+      const span = (st.r.t1 - st.r.t0) * st.d / d, tc = xt(st.c, st.r, W), t0 = tc - c / W * span;
+      o.setRange(t0, t0 + span);
+      return;
+    }
+    if (Math.abs(x - st.x) > 6) st.moved = true;
+    if (!st.moved) return;
+    if (st.touch && touchMode === 'pan') {
+      const dt = (st.x - x) / W * (st.r.t1 - st.r.t0);
+      o.setRange(st.r.t0 + dt, st.r.t1 + dt);
+    } else o.onSelect(st.x, x, false);
+    if (e.pointerType === 'mouse') o.onHover && o.onHover(x);
+  });
+  const end = e => {
+    if (!pts.has(e.pointerId)) return;
+    const x = pts.get(e.pointerId);
+    pts.delete(e.pointerId);
+    if (!st) return;
+    if (st.pinch) { if (!pts.size) st = null; return; }
+    if (!st.moved) {
+      if (!st.touch) o.onTap(x);
+      else {  // палец: ждём, не будет ли второго тапа
+        const now = Date.now();
+        if (now - lastTap < 320 && Math.abs(x - lastTapX) < 40) { clearTimeout(tapTimer); lastTap = 0; o.onDoubleTap(x); }
+        else { lastTap = now; lastTapX = x; tapTimer = setTimeout(() => o.onTap(x), 320); }
+      }
+    } else if (!(st.touch && touchMode === 'pan')) o.onSelect(st.x, x, true);
+    st = null;
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !pts.size) o.onLeave && o.onLeave(); });
+}
+
+// ---------- звук ----------
+let audio = null, play = null;
+function playRange(t0, t1) {
+  stopPlay();
+  play = { t0, t1 };
+  audio = new Audio(`/api/archive/audio.wav?from=${t0}&to=${t1}`);
+  audio.playbackRate = +$('rate').value; audio.volume = +$('vol').value;
+  audio.play();
+  $('playinfo').textContent = `играет ${fmtT(t0)} — ${fmtT(t1)}`;
+  audio.onended = () => { $('playinfo').textContent = ''; drawDetail(); };
+  audio.onplay = () => requestAnimationFrame(function tick() { if (audio && !audio.paused) { drawDetail(); requestAnimationFrame(tick); } });
+}
+function playSel() { if (sel) playRange(sel.t0, sel.t1); }
+function playFrom(t) { playRange(t, Math.min(t + 1800, Math.max(view.t1, t + 10))); }
+function stopPlay() { if (audio) { audio.pause(); audio = null; } $('playinfo').textContent = ''; drawDetail(); }
+$('rate').onchange = () => audio && (audio.playbackRate = +$('rate').value);
+$('vol').oninput = () => audio && (audio.volume = +$('vol').value);
+addEventListener('keydown', e => {
+  if (e.code !== 'Space' || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  e.preventDefault(); if (!audio) return sel ? playSel() : null; audio.paused ? audio.play() : audio.pause();
+});
+
+// ---------- действия с выделением ----------
+async function evaluate() {
+  if (!sel) return;
+  if (sel.t1 - sel.t0 < 1) return alert('Нужно хотя бы 1 секунда');
+  $('evalWrap').hidden = false; $('evalCard').innerHTML = '<span class="muted">считаю…</span>';
+  const r = await api('POST', '/api/archive/evaluate', { from: sel.t0, to: sel.t1 });
+  renderEval(r);
+  $('evalWrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function renderEval(r) {
+  const top = r.templates[0], f = r.features;
+  const verdict = top && top.median >= r.threshold
+    ? `<span style="color:${col(top.label)}">${esc(LABELS[top.label])}</span> <span class="muted" style="font-size:15px;font-weight:500">— больше всего похоже на «${esc(top.name)}»</span>`
+    : `<span class="muted">Ничего уверенно похожего</span>${top ? ` <span class="muted" style="font-size:15px;font-weight:500">(ближе всех «${esc(top.name)}», ${top.median}%)</span>` : ''}`;
+  const n = r.timeline.length;
+  const strip = r.timeline.map(x => `<span style="flex:1;background:${x.label ? col(x.label) : '#252a35'};opacity:${0.35 + x.score / 160}"></span>`).join('');
+  const cls = Object.entries(r.classes).sort((a, b) => b[1] - a[1]);
+  $('evalCard').innerHTML = `
+    <div class="verdict">${verdict}</div>
+    <div class="muted small" style="margin:4px 0 10px">${n} отпечатков по 1 с · записи в участке ${r.covered}% · порог ${r.threshold}%</div>
+    <div style="display:flex;height:14px;border-radius:6px;overflow:hidden;gap:1px;margin-bottom:12px" title="лучший класс по времени">${strip}</div>
+    <div class="grid">
+      <div>
+        <div class="muted small" style="margin-bottom:6px">Классы (медиана совпадения за участок)</div>
+        <table>${cls.map(([k, v]) => `<tr><td style="width:150px"><span class="chip" style="--c:${col(k)}">${esc(LABELS[k])}</span></td>
+          <td><div class="bar"><i style="width:${v}%;background:${col(k)}"></i><span class="thr" style="left:${r.threshold}%"></span></div></td><td style="width:50px;text-align:right">${v.toFixed(0)}%</td></tr>`).join('')}</table>
+        <div class="muted small" style="margin:12px 0 6px">Признаки</div>
+        <div class="feats">
+          <span><b>уровень</b>${f.level_med} дБ (пик ${f.level_max})</span>
+          <span><b>тон</b>${f.f0_med ? f.f0_med + ' Гц' : '—'} (тональных ${f.tonal_share}%)</span>
+          <span><b>гребень</b>${f.harm} дБ</span><span><b>гармоник</b>${f.hcount}%</span>
+          <span><b>стабильность</b>${f.stab < 3 ? f.stab + ' пт' : '—'}</span><span><b>доплер</b>${f.slope} пт/с</span>
+          <span><b>импульсы</b>${f.onsets}/с</span><span><b>пик/RMS</b>${f.crest} дБ</span>
+        </div>
+      </div>
+      <div>
+        <div class="muted small" style="margin-bottom:6px">Шаблоны</div>
+        <table><thead><tr><th>Шаблон</th><th>медиана</th><th>макс</th><th>выше порога</th></tr></thead>
+        ${r.templates.slice(0, 10).map(t => `<tr><td><span class="chip" style="--c:${col(t.label)}">${esc(t.name)}</span></td>
+          <td>${t.median}%</td><td>${t.max}%</td><td>${t.above}% времени</td></tr>`).join('')}</table>
+      </div>
+    </div>
+    <p class="muted small" style="margin-bottom:0">Если оценка неверна — задай правильный класс и создай из этого участка шаблон: в следующий раз такое узнается.</p>`;
+  if (top) $('tplLabel').value = top.label;
+}
+async function makeTemplate() {
+  if (!sel) return;
+  const name = $('tplName').value.trim(); if (!name) { $('tplName').focus(); return; }
+  if (sel.t1 - sel.t0 > 600) return alert('Шаблон — не длиннее 10 минут');
+  const t = await api('POST', '/api/templates', { from: 'archive', t0: sel.t0, t1: sel.t1, name, label: $('tplLabel').value });
+  $('tplName').value = '';
+  alert(`Шаблон «${t.name}» создан (${t.n} отпечатков). Он уже участвует в сравнении.`);
+}
+async function addMark() {
+  if (!sel) return;
+  await api('POST', '/api/marks', { t0: sel.t0, t1: sel.t1, kind: $('markKind').value, label: $('markLabel').value || null, note: $('markNote').value });
+  $('markNote').value = ''; loadOverview(); drawDetail();
+}
+async function saveClip() {
+  if (!sel) return;
+  const m = await api('POST', '/api/archive/clip', { from: sel.t0, to: sel.t1, label: $('clipLabel').value || null });
+  alert(`Клип ${m.id} сохранён`);
+}
+$('markKind').onchange = () => { if ($('markKind').value === 'similar') $('markLabel').focus(); };
+
+// ---------- метки ----------
+function renderMarks() {
+  $('mcount').textContent = MARKS.length ? `за период: ${MARKS.length}` : '';
+  $('marks').innerHTML = MARKS.slice().reverse().map(m => `<tr>
+    <td class="small">${fmtDT(m.t0)}${m.t1 - m.t0 >= 1 ? ` <span class="muted">(${fmtDur(m.t1 - m.t0)})</span>` : ''}</td>
+    <td><select onchange="patchMark('${m.id}',{kind:this.value})">${Object.entries(KIND).map(([k, [n]]) => `<option value="${k}" ${k === m.kind ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
+    <td><select onchange="patchMark('${m.id}',{label:this.value||null})"><option value="">—</option>${Object.entries(LABELS).map(([k, n]) => `<option value="${k}" ${k === m.label ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td>
+    <td><input class="note-in" value="${esc(m.note)}" placeholder="комментарий" onchange="patchMark('${m.id}',{note:this.value})"></td>
+    <td style="white-space:nowrap"><button class="small" onclick="gotoMark('${m.id}')">показать</button> <button class="small" onclick="delMark('${m.id}')">✕</button></td></tr>`).join('')
+    || '<tr><td colspan="5" class="muted">Меток нет. Выдели участок и поставь метку, или жми «Громко» / «Обрати внимание» на странице сравнения.</td></tr>';
+}
+async function patchMark(id, b) { await api('PATCH', `/api/marks/${id}`, b); MARKS = await api('GET', `/api/marks?from=${range.t0}&to=${range.t1}`); drawOverview(); drawDetail(); }
+async function delMark(id) { if (!confirm('Удалить метку?')) return; await api('DELETE', `/api/marks/${id}`); loadOverview(); drawDetail(); }
+function gotoMark(id) {
+  const m = MARKS.find(x => x.id === id); if (!m) return;
+  const pad = Math.max(20, (m.t1 - m.t0) * 0.5);
+  sel = { t0: m.t0, t1: Math.max(m.t1, m.t0 + 1) }; setView(m.t0 - pad, m.t1 + pad); showSel();
+  scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ---------- старт ----------
+addEventListener('resize', () => { drawOverview(); drawSpec(); drawDetail(); });
+(async () => {
+  await loadInfo(); setPeriod();
+  const q = new URLSearchParams(location.search), now = Date.now() / 1000;
+  if (q.get('t0')) {  // открыто из «Событий»: показать этот кусок с запасом и выделить
+    const a = +q.get('t0'), b = +q.get('t1') || a + 10, pad = Math.max(10, (b - a) * 0.5);
+    ovSet(a - 3600, b + 3600); setView(a - pad, b + pad); sel = { t0: a, t1: b }; showSel();
+  } else setView(now - 300, now);
+  setInterval(async () => {
+    if (!$('follow').checked) return;
+    await loadInfo();
+    const now = Date.now() / 1000, w = range.t1 - range.t0; range = { t0: now - w, t1: now }; loadOverview();
+  }, 30000);
+})();
+</script>
+</body>
+</html>

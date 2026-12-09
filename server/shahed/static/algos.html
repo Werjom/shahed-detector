@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Алгоритмы</title>
+<style>
+:root {
+  --bg: #0f1115; --panel: #171a21; --line: #262b36; --text: #e6e8ee; --muted: #8a92a6; --accent: #6ea8fe;
+  --ok: #3ecf8e; --warn: #f5a524; --bad: #f25555;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+main { max-width: 1300px; margin: 0 auto; padding: 12px 16px 60px; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+button { background: #232834; color: var(--text); border: 1px solid #323948; border-radius: 7px; padding: 6px 11px; font: inherit; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }
+button:disabled { opacity: .5; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.stat b { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
+.stat span { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.stat i { font-style: normal; font-size: 12px; color: var(--muted); }
+canvas { display: block; width: 100%; height: 110px; margin-top: 10px; }
+.dets { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.det { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.det.main { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.det.off { opacity: .55; }
+.det h3 { margin: 0; font-size: 16px; }
+.det .desc { font-size: 12px; color: var(--muted); }
+.sw { position: relative; width: 42px; height: 24px; flex: none; }
+.sw input { opacity: 0; width: 0; height: 0; }
+.sw span { position: absolute; inset: 0; background: #323948; border-radius: 99px; cursor: pointer; transition: .2s; }
+.sw span::before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+.sw input:checked + span { background: var(--ok); }
+.sw input:checked + span::before { transform: translateX(18px); }
+.verdict { font-size: 20px; font-weight: 800; }
+.bar { height: 10px; background: #0b0d12; border-radius: 5px; overflow: hidden; position: relative; flex: 1; }
+.bar i { display: block; height: 100%; border-radius: 5px; transition: width .3s; }
+.bar .thr { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #fff6; }
+.sc { display: grid; grid-template-columns: 90px 1fr 38px; gap: 6px; align-items: center; font-size: 12px; }
+.cost { font-size: 12px; font-variant-numeric: tabular-nums; }
+.info { font-size: 12px; color: #c5cad6; min-height: 18px; }
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.tablewrap { overflow-x: auto; }
+@media (pointer: coarse) { button { padding: 9px 13px; font-size: 15px; } main { padding: 10px 10px 60px; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="nav"></div>
+
+  <h2>Нагрузка на сервер</h2>
+  <div class="card">
+    <div class="stats" id="stats"></div>
+    <canvas id="cpu"></canvas>
+    <div class="row small muted" style="margin-top:4px">
+      <span><span style="color:#6ea8fe">■</span> весь сервер</span><span><span style="color:#3ecf8e">■</span> наш сервис (детектор)</span><span>· последние 10 минут</span>
+    </div>
+  </div>
+
+  <h2>Алгоритмы <span class="muted small" style="text-transform:none;letter-spacing:0">— переключатель включает/выключает; «главный» решает события и тревогу, остальные работают в тени</span></h2>
+  <div class="dets" id="dets"></div>
+
+  <h2>Сравнение с твоей разметкой</h2>
+  <div class="card">
+    <div class="row"><span class="muted small" id="cmpInfo"></span><span style="flex:1"></span><button onclick="loadCompare()">обновить</button></div>
+    <div class="tablewrap"><table id="cmp"></table></div>
+    <p class="muted small" style="margin-bottom:0">Берутся события, которым ты поставил класс (вкладка «События»). Для каждого — что сказал алгоритм за время события
+      (выше порога «похоже» текущего режима, иначе «ничего»). «Ложные» — ты сказал «игнор/другое», а алгоритм что-то увидел; «пропуски» — был шахед/мото/…, а алгоритм не узнал.
+      Чем больше разметишь — тем честнее сравнение.</p>
+  </div>
+</main>
+
+<script src="/nav.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+let D = null, LABELS = {}, COLORS = {};
+const col = l => COLORS[l] || '#9aa3b5';
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  if (!r.ok) { alert(await r.text()); throw new Error(r.status); }
+  return r.json();
+}
+
+// --- система
+async function loadSys() {
+  const s = await api('GET', '/api/system'), n = s.now;
+  if (!n) return;
+  const tcol = n.temp == null ? '' : n.temp > 85 ? 'var(--bad)' : n.temp > 70 ? 'var(--warn)' : '';
+  $('stats').innerHTML = [
+    ['CPU сервера', `${n.cpu}%`, `${s.cores} потока · load ${n.load.join(' / ')}`],
+    ['Наш сервис', `${n.proc_core}%`, `одного ядра (${n.proc}% всего CPU)`],
+    ['Память сервиса', `${n.rss_mb} МБ`, `вся память занята на ${n.mem_used_pct}% из ${n.mem_total_gb} ГБ`],
+    ['Температура CPU', n.temp == null ? '—' : `${Math.round(n.temp)}°C`, 'выше 85° — плохо'],
+    ['SSD', `${n.disk_free_gb} ГБ`, `свободно (занято ${n.disk_used_pct}%)`],
+    ...(n.hdd_free_gb != null ? [['HDD (архив)', `${n.hdd_free_gb} ГБ`, `свободно (занято ${n.hdd_used_pct}%)`]] : []),
+  ].map(([k, v, i], j) => `<div class="stat"><b>${k}</b><span style="${j === 3 ? 'color:' + tcol : ''}">${v}</span><i>${i}</i></div>`).join('');
+  drawCpu(s.hist);
+}
+function drawCpu(h) {
+  const c = $('cpu'), DPR = devicePixelRatio || 1, W = c.width = c.clientWidth * DPR, H = c.height = 110 * DPR, g = c.getContext('2d');
+  g.fillStyle = '#0b0d12'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#ffffff12'; g.fillStyle = '#ffffff55'; g.font = `${10 * DPR}px sans-serif`;
+  for (const p of [25, 50, 75]) { const y = H - p / 100 * H; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.fillText(p + '%', 3, y - 2); }
+  const N = 300, off = N - h.length;
+  for (const [k, cc] of [['cpu', '#6ea8fe'], ['proc', '#3ecf8e']]) {
+    g.strokeStyle = cc; g.lineWidth = 1.5 * DPR; g.beginPath();
+    h.forEach((p, i) => { const x = (off + i) / N * W, y = H - Math.min(100, p[k]) / 100 * H; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+  }
+}
+
+// --- алгоритмы
+function renderDets() {
+  const thr = D.threshold;
+  $('dets').innerHTML = D.list.map(d => {
+    const on = D.enabled[d.name], main = D.main === d.name, r = d.last;
+    const scores = r ? Object.entries(r.scores).filter(([k]) => k !== 'ignore').sort((a, b) => b[1] - a[1]).slice(0, 4) : [];
+    const verdict = !on ? '<span class="muted">выключен</span>' : !r ? '<span class="muted">ждёт звук…</span>'
+      : r.best && r.score >= thr ? `<span style="color:${col(r.best)}">${esc(LABELS[r.best])} ${Math.round(r.score)}%</span>` : '<span class="muted">ничего похожего</span>';
+    const info = r?.info || {};
+    const infoTxt = d.name === 'templates' ? (info.template ? `ближайший шаблон: «${esc(info.template)}»` : '')
+      : d.name === 'engine' ? (info.engine || info.run_s ? `мотор ${info.run_s} с${info.shaft_hz ? ` · вал ${info.shaft_hz} Гц · скачков ${info.jumps} · стабильность ${info.stab} пт · ${info.trend}` : ''}` : 'гула мотора нет')
+      : d.name === 'yamnet' ? (info.error ? '⚠ ' + esc(info.error) : `${info.mode || ''}: ${esc((info.top || []).join(' · '))}`)
+      : d.name === 'vote' ? `голосующих: ${info.voters ?? '—'}` : '';
+    const model = d.model ? (d.model.head
+      ? `<div class="small">Дообучена ${new Date(d.model.head.trained * 1000).toLocaleString('ru-RU')}: ${d.model.head.n} окон, классы ${Object.entries(d.model.head.per_class).map(([k, v]) => `${esc(LABELS[k] || k)} ${v}`).join(', ')}.
+          Проверка на отложенных записях: ${d.model.head.holdout_acc != null ? `<b>${d.model.head.holdout_acc}%</b> (${d.model.head.holdout_n} окон)` : 'мало источников для проверки'}</div>`
+      : '<div class="small muted">Работает «из коробки» (подписи AudioSet → наши классы). Дообучи на своих метках — станет узнавать именно твои звуки.</div>')
+      + `<div class="row"><button onclick="train(this)" ${d.model.loaded ? '' : 'disabled'}>🧠 Дообучить на моих метках</button><span class="small muted" id="trainMsg"></span></div>` : '';
+    return `<div class="det ${main ? 'main' : ''} ${on ? '' : 'off'}">
+      <div class="row"><h3 style="flex:1">${esc(d.title)}</h3>
+        <label class="sw" title="включить/выключить"><input type="checkbox" ${on ? 'checked' : ''} ${main ? 'disabled' : ''} onchange="setEn('${d.name}', this.checked)"><span></span></label></div>
+      <div class="desc">${esc(d.desc)}</div>
+      <div class="row"><label class="small"><input type="radio" name="main" ${main ? 'checked' : ''} onchange="setMain('${d.name}')"> главный (будит)</label>
+        <span style="flex:1"></span><span class="cost muted" title="среднее время на шаг (0,5 с звука)">${on ? `${d.ms} мс/шаг · ${d.core_pct}% ядра` : '—'}</span></div>
+      <div class="verdict">${verdict}</div>
+      ${scores.map(([k, v]) => `<div class="sc"><span>${esc(LABELS[k] || k)}</span><div class="bar"><i style="width:${Math.min(100, v)}%;background:${col(k)}"></i><span class="thr" style="left:${thr}%"></span></div><span>${Math.round(v)}%</span></div>`).join('')}
+      <div class="info">${infoTxt}</div>
+      <div class="small muted">сработал бы за последний час: ${d.hits_1h} с</div>
+      ${model}
+    </div>`;
+  }).join('');
+}
+async function loadDets() { D = await api('GET', '/api/detectors'); LABELS = D.labels; COLORS = D.colors; renderDets(); }
+async function setEn(n, v) { D = { ...D, ...(await api('POST', '/api/detectors', { enabled: { [n]: v } })) }; renderDets(); }
+async function setMain(n) {
+  if (!confirm(`Сделать главным «${D.list.find(d => d.name === n).title}»? Он будет решать события и тревогу.`)) return loadDets();
+  D = { ...D, ...(await api('POST', '/api/detectors', { main: n, enabled: { [n]: true } })) }; renderDets();
+}
+async function train(btn) {
+  btn.disabled = true; $('trainMsg').textContent = 'обучаю… (десятки секунд)';
+  try {
+    const r = await api('POST', '/api/detectors/yamnet/train');
+    alert(`Готово: ${r.n} окон, классы: ${Object.entries(r.per_class).map(([k, v]) => `${LABELS[k] || k} ${v}`).join(', ')}.\nПроверка на отложенных записях: ${r.holdout_acc ?? '—'}%`);
+  } finally { btn.disabled = false; loadDets(); }
+}
+
+// --- сравнение
+async function loadCompare() {
+  const c = await api('GET', '/api/detectors/compare?days=30');
+  $('cmpInfo').textContent = `размеченных событий за 30 дней: ${c.labeled} · порог ${c.threshold}%`;
+  const names = Object.fromEntries((D?.list || []).map(d => [d.name, d.title]));
+  $('cmp').innerHTML = `<tr><th>Алгоритм</th><th>Совпал с тобой</th><th>Ложные</th><th>Пропуски</th><th>Как путал (правда → сказал)</th></tr>` +
+    Object.entries(c.by).map(([n, s]) => `<tr><td><b>${esc(names[n] || n)}</b></td><td>${s.acc != null ? s.acc + '%' : '—'} <span class="muted small">из ${s.n}</span></td>
+      <td>${s.false_alarm}</td><td>${s.missed}</td>
+      <td class="small">${Object.entries(s.confusion).slice(0, 6).map(([k, v]) => { const [a, b] = k.split('→'); return `${esc(LABELS[a] || a)} → ${esc(LABELS[b] || b)}: ${v}`; }).join('<br>')}</td></tr>`).join('');
+}
+
+(async () => { await loadDets(); loadSys(); loadCompare(); setInterval(loadDets, 1500); setInterval(loadSys, 2000); })();
+addEventListener('resize', loadSys);
+</script>
+</body>
+</html>

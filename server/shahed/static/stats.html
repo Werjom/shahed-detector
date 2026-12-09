@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Статистика</title>
+<style>
+:root {
+  --bg: #0f1115; --panel: #171a21; --line: #262b36; --text: #e6e8ee; --muted: #8a92a6; --accent: #6ea8fe;
+  --series: #3987e5; --alert: #f2555526;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+main { max-width: 1400px; margin: 0 auto; padding: 12px 16px 60px; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+button { background: #232834; color: var(--text); border: 1px solid #323948; border-radius: 7px; padding: 6px 11px; font: inherit; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { background: var(--accent); color: #0b1020; border-color: var(--accent); }
+button.small { padding: 3px 8px; font-size: 12px; }
+input[type=datetime-local] { background: #11141a; border: 1px solid #323948; color: var(--text); border-radius: 6px; padding: 5px 8px; font: inherit; }
+.health { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 16px; }
+.hc { display: grid; grid-template-columns: 22px 1fr; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.hc b { font-weight: 600; } .hc .d { font-size: 12px; color: var(--muted); grid-column: 2; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tile b { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
+.tile span { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tile i { font-style: normal; font-size: 12px; color: var(--muted); display: block; }
+details.pick summary { cursor: pointer; font-weight: 600; }
+.groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 10px; }
+.groups h4 { margin: 0 0 4px; font-size: 13px; color: var(--muted); }
+.groups label { display: block; font-size: 13px; padding: 2px 0; cursor: pointer; }
+.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 12px; }
+@media (max-width: 600px) { .charts { grid-template-columns: 1fr; } }
+.ch { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; position: relative; }
+.ch .hd { display: flex; gap: 8px; align-items: baseline; }
+.ch .hd b { flex: 1; font-size: 14px; }
+.ch .v { font-variant-numeric: tabular-nums; font-size: 13px; }
+.ch canvas { display: block; width: 100%; height: 150px; margin-top: 6px; touch-action: pan-y; }
+.ch table { width: 100%; font-size: 12px; border-collapse: collapse; margin-top: 6px; }
+.ch td { padding: 2px 4px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.tbl { max-height: 180px; overflow: auto; }
+.x { cursor: pointer; color: var(--muted); padding: 0 4px; }
+.tip { position: fixed; pointer-events: none; background: #000d; border: 1px solid #333; border-radius: 6px; padding: 4px 8px; font-size: 12px; z-index: 5; white-space: nowrap; }
+@media (pointer: coarse) { button { padding: 9px 13px; font-size: 15px; } main { padding: 10px 10px 60px; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="nav"></div>
+
+  <h2>Здоровье системы <span class="muted small" style="text-transform:none;letter-spacing:0" id="hTime"></span></h2>
+  <div class="card"><div class="health" id="health">проверяю…</div></div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row">
+      <span class="muted">Период:</span>
+      <button data-h="6">6 ч</button><button data-h="24" class="on">сутки</button><button data-h="72">3 дня</button><button data-h="168">неделя</button><button data-h="720">месяц</button>
+      <span class="muted" style="margin-left:8px">или</span><input type="datetime-local" id="from"><span class="muted">—</span><input type="datetime-local" id="to">
+      <button onclick="custom()">показать</button>
+      <span style="flex:1"></span>
+      <label class="small"><input type="checkbox" id="shade" checked> затенять тревоги</label>
+    </div>
+  </div>
+
+  <h2>Итоги за период</h2>
+  <div class="card"><div class="tiles" id="tiles"></div></div>
+
+  <h2>Графики</h2>
+  <div class="card">
+    <details class="pick" id="pick"><summary>Выбрать, что показывать <span class="muted small" id="selCount"></span></summary>
+      <div class="row" style="margin-top:10px">
+        <span class="muted small">Наборы:</span>
+        <button class="small" onclick="preset('main')">Главное</button>
+        <button class="small" onclick="preset('device')">Устройство</button>
+        <button class="small" onclick="preset('sound')">Звук</button>
+        <button class="small" onclick="preset('events')">События и тревоги</button>
+        <button class="small" onclick="preset('algos')">Алгоритмы</button>
+        <button class="small" onclick="preset('server')">Сервер</button>
+        <button class="small" onclick="preset('none')">очистить</button>
+      </div>
+      <div class="groups" id="groups"></div>
+    </details>
+  </div>
+  <div class="charts" id="charts" style="margin-top:12px"></div>
+  <div class="tip" id="tip" hidden></div>
+</main>
+
+<script src="/nav.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const DPR = devicePixelRatio || 1;
+const CLSCOL = { shahed: '#f25555', rocket: '#c77dff', ppo: '#f5a524', moto: '#4ea8ff', car: '#2ec4b6' };
+const PRESETS = {
+  main: ['online_s', 'level_med', 'ev.total', 'alert', 'det.templates.any', 'cpu'],
+  device: ['online_s', 'rssi', 'drops', 'net_drop', 'reconnects', 'clipped', 'heap_min'],
+  sound: ['level_med', 'level_p10', 'level_max', 'excess_max', 'ov.level', 'ov.cls.shahed'],
+  events: ['ev.total', 'ev.reason.class', 'ev.reason.loud', 'ev.cls.shahed', 'ev.cls.ppo', 'ev.labeled', 'alert', 'night'],
+  algos: ['det.templates.any', 'det.engine.any', 'det.yamnet.any', 'det.vote.any', 'det.templates.shahed', 'det.engine.shahed', 'det.yamnet.shahed', 'det.yamnet.ms'],
+  server: ['cpu', 'proc', 'temp', 'rss', 'load1'],
+  none: [],
+};
+let CAT = [], SEL = [], range = null, hours = 24, DATA = null, ALERTS = [];
+try { SEL = JSON.parse(localStorage.getItem('statsSel') || 'null') || PRESETS.main; } catch (e) { SEL = PRESETS.main; }
+async function api(u) { const r = await fetch(u); if (!r.ok) throw new Error(await r.text()); return r.json(); }
+const fmtT = (t, long) => new Date(t * 1000).toLocaleString('ru-RU', long ? { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
+const fmtV = (v, c) => v == null ? '—' : `${Math.abs(v) >= 100 ? Math.round(v) : +v.toFixed(1)}${c.unit ? ' ' + c.unit : ''}`;
+const catOf = k => CAT.find(c => c.key === k);
+const colorOf = k => { const m = k.match(/\.(shahed|rocket|ppo|moto|car)$/); return m ? CLSCOL[m[1]] : 'var(--series)'; };
+
+// --- здоровье
+async function loadHealth() {
+  const h = await api('/api/health');
+  const I = { ok: ['✅', 'норма'], warn: ['⚠️', 'внимание'], fail: ['❌', 'проблема'] };
+  $('health').innerHTML = h.map(x => `<div class="hc"><span title="${I[x.status][1]}">${I[x.status][0]}</span><b>${esc(x.name)} <span class="muted small">— ${I[x.status][1]}</span></b><span class="d">${esc(x.detail)}</span></div>`).join('');
+  $('hTime').textContent = '— ' + new Date().toLocaleTimeString('ru-RU');
+}
+
+// --- период
+function setRange(h) { hours = h; const now = Date.now() / 1000; range = { t0: now - h * 3600, t1: now }; load(); }
+document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { document.querySelectorAll('[data-h]').forEach(x => x.classList.remove('on')); b.classList.add('on'); setRange(+b.dataset.h); });
+function custom() {
+  const a = new Date($('from').value).getTime() / 1000, b = new Date($('to').value).getTime() / 1000;
+  if (!(b > a)) return alert('Проверь даты');
+  document.querySelectorAll('[data-h]').forEach(x => x.classList.remove('on')); hours = null; range = { t0: a, t1: b }; load();
+}
+const toInput = t => { const d = new Date(t * 1000); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+
+// --- выбор показателей
+function renderPicker() {
+  const groups = {};
+  CAT.forEach(c => (groups[c.group] = groups[c.group] || []).push(c));
+  $('groups').innerHTML = Object.entries(groups).map(([g, list]) => `<div><h4>${esc(g)}</h4>${list.map(c =>
+    `<label><input type="checkbox" data-k="${c.key}" ${SEL.includes(c.key) ? 'checked' : ''}> ${esc(c.name)} <span class="muted small">${esc(c.unit)}</span></label>`).join('')}</div>`).join('');
+  $('groups').querySelectorAll('input').forEach(i => i.onchange = () => {
+    SEL = i.checked ? [...SEL, i.dataset.k] : SEL.filter(k => k !== i.dataset.k); saveSel(); loadSeries();
+  });
+  $('selCount').textContent = `(выбрано ${SEL.length})`;
+}
+function saveSel() { try { localStorage.setItem('statsSel', JSON.stringify(SEL)); } catch (e) {} $('selCount').textContent = `(выбрано ${SEL.length})`; }
+function preset(p) { SEL = [...PRESETS[p]]; saveSel(); renderPicker(); loadSeries(); }
+function removeKey(k) { SEL = SEL.filter(x => x !== k); saveSel(); renderPicker(); renderCharts(); }
+
+// --- данные
+async function load() {
+  $('from').value = toInput(range.t0); $('to').value = toInput(range.t1);
+  const [s, al] = await Promise.all([api(`/api/stats/summary?from=${range.t0}&to=${range.t1}`), api(`/api/alert/history?from=${range.t0}&to=${range.t1}`)]);
+  ALERTS = al; renderTiles(s); loadSeries();
+}
+async function loadSeries() {
+  if (!SEL.length) { DATA = null; renderCharts(); return; }
+  const bins = Math.min(400, Math.max(60, Math.round(($('charts').clientWidth / 2) * DPR / 3)));
+  DATA = await api(`/api/stats/series?keys=${SEL.join(',')}&from=${range.t0}&to=${range.t1}&bins=${bins}`);
+  renderCharts();
+}
+function renderTiles(s) {
+  const R = s.events_by_reason || {}, C = s.events_by_class || {};
+  const tiles = [
+    ['Звук шёл', s.online_pct != null ? s.online_pct + '%' : '—', `статистика собрана за ${Math.round(s.minutes / 60 * 10) / 10} ч`],
+    ['Событий', s.events, `размечено ${s.events_labeled} · похоже ${R.class || 0} · громко ${R.loud || 0}`],
+    ['Похоже на шахед', C.shahed || 0, `ППО ${C.ppo || 0} · мото ${C.moto || 0} · машина ${C.car || 0}`],
+    ['Тревог', s.alerts, `суммарно ${s.alert_hours} ч`],
+    ['Фон днём / ночью', `${s.level_day ?? '—'} / ${s.level_night ?? '—'}`, 'медиана уровня, дБ'],
+    ['Потери звука', (s.drops + s.net_drop), `переподключений ${s.reconnects} · клиппинг ${s.clipped}`],
+    ['CPU сервера', s.cpu_mean != null ? Math.round(s.cpu_mean) + '%' : '—', `максимум ${s.cpu_max ?? '—'}% · t° до ${s.temp_max ?? '—'}°`],
+    ['Сработали алгоритмы', Object.values(s.det_hit_s || {}).reduce((a, b) => a + b, 0) + ' с', Object.entries(s.det_hit_s || {}).map(([k, v]) => `${k} ${v}`).join(' · ') || 'данных пока нет'],
+  ];
+  $('tiles').innerHTML = tiles.map(([k, v, i]) => `<div class="tile"><b>${k}</b><span>${v}</span><i>${esc(i)}</i></div>`).join('');
+}
+
+// --- графики (по одному показателю на график — никаких двух шкал)
+let hoverI = null;
+function renderCharts() {
+  const box = $('charts');
+  if (!DATA || !SEL.length) { box.innerHTML = '<div class="card muted">Ничего не выбрано — открой «Выбрать, что показывать».</div>'; return; }
+  box.innerHTML = SEL.map(k => { const c = catOf(k); if (!c) return ''; return `<div class="ch" data-k="${k}">
+    <div class="hd"><b>${esc(c.name)}</b><span class="v" id="v_${k}"></span><span class="x" title="таблица" onclick="toggleTbl('${k}')">▤</span><span class="x" title="убрать" onclick="removeKey('${k}')">✕</span></div>
+    <div class="muted small">${esc(c.group)} · ${c.agg === 'sum' ? 'сумма' : c.agg === 'max' ? 'максимум' : c.agg === 'min' ? 'минимум' : 'среднее'} за ${stepTxt(DATA.step)}${c.src === 'stats' ? '' : ' · есть история'}</div>
+    <canvas id="c_${k}"></canvas><div class="tbl" id="t_${k}" hidden></div></div>`; }).join('');
+  SEL.forEach(k => { drawChart(k); bindHover(k); setValue(k, null); });
+}
+const stepTxt = s => s < 3600 ? `${s / 60} мин` : s < 86400 ? `${s / 3600} ч` : 'сутки';
+function drawChart(k) {
+  const c = catOf(k), cv = $('c_' + k); if (!cv || !DATA) return;
+  const vals = DATA.series[k] || [], T = DATA.t, n = T.length;
+  const W = cv.width = cv.clientWidth * DPR, H = cv.height = 150 * DPR, g = cv.getContext('2d');
+  const L = 38 * DPR, B = 16 * DPR, pw = W - L - 4 * DPR, ph = H - B - 6 * DPR, top = 6 * DPR;
+  const nn = vals.filter(v => v != null);
+  let lo = Math.min(...nn, c.kind === 'bar' || c.unit.includes('%') ? 0 : Infinity), hi = Math.max(...nn);
+  if (!nn.length) { lo = 0; hi = 1; }
+  if (c.unit.includes('%')) { lo = Math.min(lo, 0); hi = Math.max(hi, 100); }
+  if (hi === lo) { hi = lo + 1; }
+  const pad = (hi - lo) * 0.08; if (c.kind !== 'bar' && !c.unit.includes('%')) { lo -= pad; } hi += pad;
+  const X = i => L + (i + 0.5) / n * pw, Y = v => top + ph - (v - lo) / (hi - lo) * ph;
+  g.clearRect(0, 0, W, H);
+  // тревоги — фон
+  if ($('shade').checked) for (const a of ALERTS) {
+    const x0 = L + Math.max(0, (a.t0 - range.t0) / (range.t1 - range.t0)) * pw, x1 = L + Math.min(1, ((a.t1 || Date.now() / 1000) - range.t0) / (range.t1 - range.t0)) * pw;
+    if (x1 > x0) { g.fillStyle = '#f2555522'; g.fillRect(x0, top, x1 - x0, ph); }
+  }
+  // сетка и подписи (приглушённые)
+  g.strokeStyle = '#ffffff14'; g.fillStyle = '#8a92a6'; g.font = `${10 * DPR}px system-ui`; g.lineWidth = 1;
+  for (let j = 0; j <= 2; j++) { const v = lo + (hi - lo) * j / 2, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(W, y); g.stroke(); g.fillText(Math.abs(v) >= 100 ? Math.round(v) : +v.toFixed(1), 2, y + 3 * DPR); }
+  const ticks = 5; for (let j = 0; j < ticks; j++) { const i = Math.round(j / (ticks - 1) * (n - 1)); if (T[i] == null) continue; g.fillText(fmtT(T[i], hours == null || hours > 24), Math.min(X(i) - 14 * DPR, W - 60 * DPR), H - 3 * DPR); }
+  const col = getComputedStyle(document.documentElement).getPropertyValue('--series').trim(), cc = colorOf(k).startsWith('var') ? col : colorOf(k);
+  if (c.kind === 'bar') {
+    const bw = Math.max(1, pw / n - 2 * DPR); g.fillStyle = cc;
+    vals.forEach((v, i) => { if (!v) return; const y = Y(v), h = Y(Math.max(lo, 0)) - y; g.beginPath(); g.roundRect ? g.roundRect(X(i) - bw / 2, y, bw, h, [Math.min(4 * DPR, bw / 2), Math.min(4 * DPR, bw / 2), 0, 0]) : g.rect(X(i) - bw / 2, y, bw, h); g.fill(); });
+  } else {
+    g.strokeStyle = cc; g.lineWidth = 2 * DPR; g.lineJoin = 'round'; g.beginPath(); let pen = false;
+    vals.forEach((v, i) => { if (v == null) { pen = false; return; } pen ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)); pen = true; });
+    g.stroke();
+  }
+  if (hoverI != null) {
+    g.strokeStyle = '#ffffff66'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(hoverI), top); g.lineTo(X(hoverI), top + ph); g.stroke();
+    const v = vals[hoverI]; if (v != null && c.kind !== 'bar') { g.fillStyle = cc; g.beginPath(); g.arc(X(hoverI), Y(v), 4 * DPR, 0, 7); g.fill(); g.strokeStyle = '#171a21'; g.lineWidth = 2 * DPR; g.stroke(); }
+  }
+  cv._geo = { L, pw, n };
+}
+function setValue(k, i) {
+  const c = catOf(k), el = $('v_' + k); if (!el || !DATA) return;
+  const vals = DATA.series[k] || [];
+  if (i == null) {  // по умолчанию: итог/последнее
+    const nn = vals.filter(v => v != null);
+    el.innerHTML = c.agg === 'sum' ? `всего ${fmtV(nn.reduce((a, b) => a + b, 0), c)}` : `сейчас ${fmtV(nn[nn.length - 1], c)}`;
+  } else el.innerHTML = `<b>${fmtV(vals[i], c)}</b> <span class="muted">${fmtT(DATA.t[i], true)}</span>`;
+}
+function bindHover(k) {
+  const cv = $('c_' + k); if (!cv) return;
+  const move = e => {
+    const g = cv._geo; if (!g) return; const r = cv.getBoundingClientRect();
+    const i = Math.max(0, Math.min(g.n - 1, Math.floor(((e.clientX - r.left) * DPR - g.L) / g.pw * g.n)));
+    hoverI = i; SEL.forEach(x => { drawChart(x); setValue(x, i); });  // курсор синхронно на всех графиках
+    const tip = $('tip'), c = catOf(k); tip.hidden = false; tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY - 30) + 'px';
+    tip.textContent = `${fmtT(DATA.t[i], true)} · ${c.name}: ${fmtV(DATA.series[k][i], c)}`;
+  };
+  cv.addEventListener('pointermove', move); cv.addEventListener('pointerdown', move);
+  cv.addEventListener('pointerleave', () => { hoverI = null; $('tip').hidden = true; SEL.forEach(x => { drawChart(x); setValue(x, null); }); });
+}
+function toggleTbl(k) {
+  const t = $('t_' + k), c = catOf(k); t.hidden = !t.hidden;
+  if (!t.hidden) t.innerHTML = `<table>${DATA.t.map((tt, i) => [tt, DATA.series[k][i]]).filter(r => r[1] != null).reverse()
+    .map(([tt, v]) => `<tr><td>${fmtT(tt, true)}</td><td style="text-align:right">${fmtV(v, c)}</td></tr>`).join('')}</table>`;
+}
+$('shade').onchange = () => SEL.forEach(drawChart);
+addEventListener('resize', () => SEL.forEach(drawChart));
+
+(async () => {
+  CAT = await api('/api/stats/catalog'); SEL = SEL.filter(k => catOf(k)); renderPicker();
+  loadHealth(); setRange(24);
+  setInterval(loadHealth, 60000);
+  setInterval(() => { if (hours && hoverI == null) setRange(hours); }, 120000);
+})();
+</script>
+</body>
+</html>

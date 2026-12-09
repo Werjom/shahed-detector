@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Балкон · микрофон</title>
+<style>
+:root {
+  --bg: #0f1115; --panel: #171a21; --line: #262b36; --text: #e6e8ee; --muted: #8a92a6;
+  --ok: #3ecf8e; --warn: #f5a524; --bad: #f25555; --accent: #6ea8fe;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+main { max-width: 1280px; margin: 0 auto; padding: 12px 16px 40px; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 0 8px; font-weight: 600; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.kv { display: flex; flex-direction: column; min-width: 64px; }
+.kv b { font-size: 11px; color: var(--muted); font-weight: 500; }
+.kv span { font-variant-numeric: tabular-nums; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }
+.dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); }
+button { background: #232834; color: var(--text); border: 1px solid #323948; border-radius: 7px;
+  padding: 6px 11px; font: inherit; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { background: var(--accent); color: #0b1020; border-color: var(--accent); }
+button.rec.on { background: var(--bad); border-color: var(--bad); color: #fff; }
+button.small { padding: 3px 8px; font-size: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.spacer { flex: 1; }
+.scope { position: relative; background: #000; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+#wf { display: block; width: 100%; height: 256px; image-rendering: pixelated; }
+#lvl { display: block; width: 100%; height: 70px; border-top: 1px solid var(--line); }
+.axis { position: absolute; left: 0; top: 0; height: 256px; pointer-events: none; }
+.axis div { position: absolute; left: 4px; font-size: 10px; color: #fffb; text-shadow: 0 0 3px #000;
+  border-top: 1px dashed #fff3; width: 40px; }
+.clips { display: grid; gap: 10px; }
+.clip { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.clip.labeled { border-left: 3px solid var(--ok); }
+.clip img { width: 100%; height: 110px; object-fit: fill; border-radius: 6px; display: block; cursor: pointer; background: #000; }
+.clip .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 6px 0; color: var(--muted); font-size: 12px; }
+.clip .meta strong { color: var(--text); font-size: 13px; }
+.clip audio { height: 32px; width: 100%; max-width: 420px; }
+.labels { display: flex; flex-wrap: wrap; gap: 6px; }
+.labels button.sel { background: var(--ok); color: #06140d; border-color: var(--ok); }
+.note { background: #11141a; border: 1px solid #323948; color: var(--text); border-radius: 6px; padding: 4px 8px; min-width: 200px; flex: 1; font: inherit; }
+#log { background: #0a0c10; border: 1px solid var(--line); border-radius: 10px; height: 260px; overflow: auto;
+  font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; padding: 8px 10px; white-space: pre-wrap; }
+#log .esp { color: #b9d4ff; } #log .raw { color: #d8b86a; } #log .server { color: var(--muted); }
+#log .cmd { color: var(--ok); } #log .bridge { color: #c9a0ff; }
+.cmdline { display: flex; gap: 6px; margin-top: 6px; }
+.cmdline input { flex: 1; background: #11141a; border: 1px solid #323948; color: var(--text); border-radius: 6px; padding: 6px 8px; font: 13px ui-monospace, Consolas, monospace; }
+.hint { color: var(--muted); font-size: 12px; }
+code { background: #232834; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+.proc { display: grid; grid-template-columns: 1fr 2fr; gap: 14px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; padding: 12px 14px; margin-top: 12px; }
+@media (max-width: 900px) { .proc { grid-template-columns: 1fr; } }
+.proc h3 { margin: 0 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.ctl { display: grid; grid-template-columns: 150px 1fr 64px; align-items: center; gap: 8px; margin: 3px 0; }
+.ctl label { font-size: 13px; } .ctl output { font-variant-numeric: tabular-nums; text-align: right; font-size: 12px; color: var(--muted); }
+.ctl input[type=range] { width: 100%; accent-color: var(--accent); }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 22px; }
+@media (max-width: 700px) { .cols { grid-template-columns: 1fr; } .ctl { grid-template-columns: 120px 1fr 56px; } }
+.grp { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px; }
+.info { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+button.ab.on { background: var(--warn); border-color: var(--warn); color: #1a1000; }
+select, .pname { background: #11141a; border: 1px solid #323948; color: var(--text); border-radius: 6px; padding: 5px 8px; font: inherit; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+
+@media (pointer: coarse) {
+  button { padding: 9px 13px; font-size: 15px; }
+  button.small, button.icon { padding: 7px 11px; }
+  select, input[type=text], input[type=number], .note, .tname { font-size: 16px; }
+  main { padding-left: 10px; padding-right: 10px; }
+  input[type=range] { height: 28px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div id="nav"></div>
+  <div class="bar" id="bar">
+    <span class="pill"><span class="dot" id="dot"></span><span id="state">нет связи</span></span>
+    <div class="kv"><b>источник</b><span id="src">—</span></div>
+    <div class="kv"><b>прошивка</b><span id="fw">—</span></div>
+    <div class="kv"><b>аптайм</b><span id="up">—</span></div>
+    <div class="kv"><b>уровень</b><span id="rms">—</span></div>
+    <div class="kv"><b>пик ESP</b><span id="peak">—</span></div>
+    <div class="kv"><b>пик 50–1000 Гц</b><span id="f0">—</span></div>
+    <div class="kv"><b>потери / CRC</b><span id="drops">—</span></div>
+    <div class="kv"><b>клиппинг / лимитер</b><span id="clip">—</span></div>
+    <div class="kv"><b>heap</b><span id="heap">—</span></div>
+    <div class="kv"><b>Wi-Fi</b><span id="wifi">—</span></div>
+    <div class="kv"><b>ESP: усиление / ФВЧ</b><span id="espcfg">—</span></div>
+  </div>
+
+  <div class="row">
+    <button id="listen" onclick="toggleListen()">🎧 Слушать</button>
+    <button onclick="saveClip(10)">Сохранить 10 с</button>
+    <button onclick="saveClip(30)">30 с</button>
+    <button onclick="saveClip(60)">60 с</button>
+    <button id="rec" class="rec" onclick="toggleRec()">⏺ Запись</button>
+    <span id="recinfo" class="hint"></span>
+    <span class="spacer"></span>
+    <label class="hint">контраст <input type="range" id="gamma" min="0.4" max="2" step="0.05" value="1"></label>
+    <button id="pause" onclick="paused=!paused; this.classList.toggle('on', paused)">⏸ Пауза</button>
+  </div>
+
+  <div class="scope">
+    <canvas id="wf" width="1200" height="256"></canvas>
+    <div class="axis" id="axis"></div>
+    <canvas id="lvl" width="1200" height="70"></canvas>
+  </div>
+  <div class="hint" style="margin-top:4px">Красная метка сверху — в этом блоке сигнал упёрся в предел (перегрузка). Водопад: мел-шкала 40 Гц – 8 кГц, ~31 кадр/с, окно ≈ 38 с. Линия снизу — RMS, дБ полной шкалы (−100…−10).</div>
+
+  <div class="proc">
+    <section>
+      <h3>На ESP — до передачи (сохраняется в плате)</h3>
+      <div id="espCtl"></div>
+      <p class="hint">Это меняет сам поток: его пишут клипы и потом будет слушать детектор. Цель — без клиппинга, с запасом на громкие звуки.
+        ФВЧ не выключай: у INMP441 плавает постоянное смещение (энергия ниже 5 Гц), без фильтра оно уводит сигнал в перегрузку — на водопаде это чёрные провалы с красной меткой сверху.</p>
+      <div class="grp"><h3>В браузере</h3><div id="webCtl"></div></div>
+    </section>
+    <section>
+      <div class="row" style="margin:0 0 6px">
+        <h3 style="margin:0">На сервере — только для прослушивания</h3>
+        <span class="spacer"></span>
+        <button id="ab" class="ab" onclick="setP('bypass', !P.bypass)" title="клавиша B">A/B: обработка вкл</button>
+        <button class="small" onclick="api('POST','/api/proc/reset').then(loadProc)">сброс</button>
+      </div>
+      <div class="cols" id="srvCtl"></div>
+      <div class="row">
+        <select id="nrMode" onchange="setP('nr_mode', this.value)"><option value="auto">шум: авто-оценка</option><option value="profile">шум: снятый профиль</option></select>
+        <button onclick="learnNoise()" title="2 секунды тишины/фона без полезного звука">Снять профиль шума (2 с)</button>
+        <span class="info" id="procInfo"></span>
+      </div>
+      <div class="row grp">
+        <select id="presets"></select>
+        <button class="small" onclick="loadPreset()">загрузить</button>
+        <button class="small" onclick="delPreset()">удалить</button>
+        <input class="pname" id="pname" placeholder="имя пресета" size="14">
+        <button class="small" onclick="savePreset()">сохранить (ESP + сервер)</button>
+      </div>
+      <div class="hint" id="pnote"></div>
+    </section>
+  </div>
+
+  <div class="grid2">
+    <section>
+      <h2>Клипы <span id="nclips" class="hint"></span></h2>
+      <div class="row">
+        <label class="hint"><input type="checkbox" id="onlyUnlabeled"> только без метки</label>
+      </div>
+      <div class="clips" id="clips"></div>
+    </section>
+    <section>
+      <h2>Лог устройства</h2>
+      <div id="log"></div>
+      <div class="cmdline">
+        <input id="cmd" placeholder="команда ESP: ping · hello · gain 24 · hpf 40 · cfg · set ssid … · set pass … · save · reboot" autocomplete="off">
+        <button onclick="sendCmd(document.getElementById('cmd').value)">Отправить</button>
+      </div>
+      <div class="row">
+        <button class="small" onclick="sendCmd('ping')">ping</button>
+        <button class="small" onclick="sendCmd('hello')">hello</button>
+        <button class="small" onclick="sendCmd('stream 0')">stream 0</button>
+        <button class="small" onclick="sendCmd('stream 1')">stream 1</button>
+        <button class="small" onclick="sendCmd('reboot')">reboot</button>
+        <label class="hint"><input type="checkbox" id="autoscroll" checked> автопрокрутка</label>
+      </div>
+
+      <h2>Приложение для телефона</h2>
+      <p class="hint"><a style="color:var(--accent)" href="/dl/slukhach.apk">Скачать «Слухач» (APK для Android)</a> — будильник и сценарии. Нужен включённый Tailscale на телефоне.</p>
+      <h2>Ноутбук с ESP</h2>
+      <p class="hint">Скачать <a style="color:var(--accent)" href="/dl/bridge.py">bridge.py</a>, затем
+        <code>pip install pyserial websockets esptool</code> и <code>python bridge.py</code>.</p>
+      <h2>Прошивка</h2>
+      <div id="fwlist" class="hint">—</div>
+      <div class="row"><button onclick="otaWifi()">⇪ Обновить прошивку по Wi-Fi</button><span class="hint" id="otainfo"></span></div>
+      <p class="hint">Прошить (ESP на USB у ноутбука): <code>python -m esptool --chip esp32c6 write_flash 0x0 shahed-c6-merged.bin</code>
+        или в Chrome через <a href="https://espressif.github.io/esptool-js/" target="_blank" style="color:var(--accent)">esptool-js</a> (адрес 0x0).</p>
+      <h2>API для отладки</h2>
+      <p class="hint"><code>GET /api/status</code> <code>/api/levels</code> <code>/api/logs?n=</code> <code>/api/live.png?sec=</code> <code>/api/live.wav?sec=</code>
+        <code>POST /api/cmd {"cmd":…}</code> <code>POST /api/clips {"sec":30,"label":…}</code> <code>PATCH /api/clips/ID</code></p>
+    </section>
+  </div>
+</main>
+
+<script src="/nav.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const N_MELS = 64, FMIN = 40, FMAX = 8000;
+let LABELS = {}, paused = false, ws, listen = false, actx, outGain, playAt = 0, lastStatus = null;
+
+// --- палитра как на сервере
+const PAL = (() => {
+  const st = [[0,[0,0,4]],[.25,[60,15,110]],[.5,[160,40,110]],[.75,[245,120,40]],[1,[252,250,180]]];
+  const p = new Uint8Array(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const t = i / 255;
+    for (let k = 0; k < st.length - 1; k++) {
+      const [t0, c0] = st[k], [t1, c1] = st[k + 1];
+      if (t <= t1) { const f = (t - t0) / (t1 - t0); for (let j = 0; j < 3; j++) p[i*3+j] = Math.round(c0[j] + (c1[j]-c0[j]) * f); break; }
+    }
+  }
+  return p;
+})();
+
+// --- ось частот
+const hz2mel = f => 2595 * Math.log10(1 + f / 700), mel2hz = m => 700 * (10 ** (m / 2595) - 1);
+(function axis() {
+  const m0 = hz2mel(FMIN), m1 = hz2mel(FMAX), H = 256, ax = $('axis');
+  for (const f of [100, 200, 300, 500, 1000, 2000, 4000]) {
+    const y = H - (hz2mel(f) - m0) / (m1 - m0) * H;
+    const d = document.createElement('div'); d.style.top = y + 'px';
+    d.textContent = f >= 1000 ? (f / 1000) + 'k' : f; ax.appendChild(d);
+  }
+})();
+
+// --- водопад
+const wf = $('wf'), wctx = wf.getContext('2d'), lv = $('lvl'), lctx = lv.getContext('2d');
+const col = wctx.createImageData(1, 256);
+const lvHist = [];
+function drawColumn(mel, rmsDb, clip) {
+  if (paused) return;
+  const W = wf.width, g = +$('gamma').value;
+  wctx.drawImage(wf, -1, 0);
+  for (let y = 0; y < 256; y++) {
+    const i = N_MELS - 1 - Math.floor(y / 4);
+    let v = mel[i] / 255; v = Math.pow(v, g); const c = Math.min(255, Math.round(v * 255));
+    col.data.set([PAL[c*3], PAL[c*3+1], PAL[c*3+2], 255], y * 4);
+  }
+  if (clip) for (let y = 0; y < 10; y++) col.data.set([255, 40, 40, 255], y * 4);  // перегрузка — красная метка сверху
+  wctx.putImageData(col, W - 1, 0);
+  lvHist.push(rmsDb); if (lvHist.length > W) lvHist.shift();
+}
+function drawLevel() {
+  const W = lv.width, H = lv.height;
+  lctx.fillStyle = '#07090c'; lctx.fillRect(0, 0, W, H);
+  lctx.strokeStyle = '#ffffff14';
+  for (const db of [-80, -60, -40, -20]) { const y = H - (db + 100) / 90 * H; lctx.beginPath(); lctx.moveTo(0, y); lctx.lineTo(W, y); lctx.stroke(); }
+  lctx.fillStyle = '#ffffff55'; lctx.font = '10px sans-serif';
+  for (const db of [-80, -60, -40, -20]) lctx.fillText(db, 4, H - (db + 100) / 90 * H - 2);
+  lctx.strokeStyle = '#3ecf8e'; lctx.lineWidth = 1.5; lctx.beginPath();
+  const off = W - lvHist.length;
+  lvHist.forEach((d, i) => { const y = H - Math.max(0, Math.min(90, d + 100)) / 90 * H; i ? lctx.lineTo(off + i, y) : lctx.moveTo(off + i, y); });
+  lctx.stroke();
+  requestAnimationFrame(drawLevel);
+}
+requestAnimationFrame(drawLevel);
+function fitCanvas() {
+  const w = Math.max(300, Math.round(wf.clientWidth));
+  if (wf.width !== w) {
+    const tmp = document.createElement('canvas'); tmp.width = wf.width; tmp.height = wf.height; tmp.getContext('2d').drawImage(wf, 0, 0);
+    wf.width = w; lv.width = w; wctx.drawImage(tmp, w - tmp.width, 0);
+  }
+}
+addEventListener('resize', fitCanvas); fitCanvas();
+
+// --- звук
+function playPcm(buf) {
+  if (!actx) return;
+  const pcm = new Int16Array(buf), f = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) f[i] = pcm[i] / 32768;
+  const b = actx.createBuffer(1, f.length, 16000); b.copyToChannel(f, 0);
+  const s = actx.createBufferSource(); s.buffer = b; s.connect(outGain);
+  const now = actx.currentTime;
+  if (playAt < now + 0.05 || playAt > now + 1.0) playAt = now + 0.2;
+  s.start(playAt); playAt += b.duration;
+}
+function toggleListen() {
+  listen = !listen; $('listen').classList.toggle('on', listen);
+  if (listen && !actx) {
+    actx = new AudioContext({ sampleRate: 16000 });
+    outGain = actx.createGain(); outGain.connect(actx.destination); setVol(W.vol);
+  }
+  if (actx) listen ? actx.resume() : actx.suspend();
+  ws && ws.readyState === 1 && ws.send(JSON.stringify({ listen }));
+}
+
+// --- статус
+const fmtUp = s => s == null ? '—' : s < 3600 ? `${Math.floor(s/60)}м ${s%60}с` : `${Math.floor(s/3600)}ч ${Math.floor(s%3600/60)}м`;
+function onStatus(s) {
+  lastStatus = s; LABELS = s.labels;
+  const live = s.source && s.audio_age != null && s.audio_age < 3;
+  $('dot').className = 'dot ' + (live ? 'ok' : s.source ? 'warn' : '');
+  $('state').textContent = live ? 'поток идёт' : s.source ? 'подключено, нет звука' : 'устройство не подключено';
+  $('src').textContent = s.source || '—';
+  $('fw').textContent = s.hello ? `${s.hello.fw}` : '—';
+  $('fw').title = s.hello ? JSON.stringify(s.hello) : '';
+  const st = s.stat || {};
+  $('up').textContent = fmtUp(st.up);
+  $('rms').textContent = s.level ? `${s.level.rms_db} дБ` : '—';
+  $('peak').textContent = st.peak_db != null ? `${st.peak_db} дБ` : '—';
+  $('f0').textContent = s.level ? `${s.level.f0} Гц` : '—';
+  $('drops').textContent = `${s.drops} / ${s.bad_crc}`;
+  $('clip').textContent = st.clipped != null ? `${st.clipped} / ${st.limited ?? '—'}` : '—';
+  $('espcfg').textContent = st.gain_db != null ? `${st.gain_db} дБ / ${st.hpf ? st.hpf + ' Гц' : 'выкл'}${st.limit ? ' · лим' : ''}` : (st.shift != null ? `shift ${st.shift}` : '—');
+  syncEsp(st);
+  if (s.proc) $('procInfo').textContent = `выход ${s.proc.rms_db} дБ · АРУ ${s.proc.agc_db > 0 ? '+' : ''}${s.proc.agc_db} дБ · шумодав −${s.proc.nr_db} дБ` +
+    (s.proc.learning ? ' · снимаю шум…' : s.proc.profile ? ' · профиль есть' : ' · профиля нет');
+  $('heap').textContent = st.heap ? `${Math.round(st.heap/1024)}К` : '—';
+  $('wifi').textContent = st.wifi == null ? '—' : st.wifi ? `${st.rssi} дБм · ${st.ip}${st.srv ? '' : ' · нет сервера'}${st.net_drop ? ' · потерь ' + st.net_drop : ''}` : (st.ap ? 'точка настройки' : 'нет сети');
+  $('wifi').style.color = st.wifi == null ? '' : !st.wifi ? 'var(--bad)' : st.rssi < -75 ? 'var(--warn)' : '';
+  $('rec').classList.toggle('on', s.recording.on);
+  $('recinfo').textContent = s.recording.on ? `${fmtUp(s.recording.sec)} → ${s.recording.file.split('/').slice(-2).join('/')}` : '';
+}
+
+// --- лог
+function addLog(m) {
+  const el = $('log'), d = document.createElement('div');
+  const t = new Date(m.t * 1000).toLocaleTimeString('ru-RU');
+  d.className = m.src; d.textContent = `${t} [${m.src}] ${m.text}`;
+  el.appendChild(d);
+  while (el.childElementCount > 800) el.firstChild.remove();
+  if ($('autoscroll').checked) el.scrollTop = el.scrollHeight;
+}
+
+// --- WebSocket
+function connect() {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/ui');
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => { $('log').innerHTML = ''; listen && ws.send(JSON.stringify({ listen })); };
+  ws.onclose = () => { $('dot').className = 'dot'; $('state').textContent = 'нет связи с сервером'; setTimeout(connect, 1500); };
+  ws.onmessage = e => {
+    if (typeof e.data === 'string') {
+      const m = JSON.parse(e.data);
+      if (m.type === 'status') onStatus(m); else if (m.type === 'log') addLog(m);
+      return;
+    }
+    const u8 = new Uint8Array(e.data), kind = String.fromCharCode(u8[0]);
+    if (kind === 'S') {
+      const dv = new DataView(e.data, 1, 8);
+      drawColumn(u8.subarray(9, 9 + N_MELS), dv.getFloat32(0, true), u8[9 + N_MELS] || 0);
+    } else if (kind === 'A' && listen) playPcm(e.data.slice(1));
+  };
+}
+
+// --- действия
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  if (!r.ok) { alert(await r.text()); throw new Error(r.status); }
+  return r.json();
+}
+const sendCmd = c => { c = c.trim(); if (c) api('POST', '/api/cmd', { cmd: c }); $('cmd').value = ''; };
+$('cmd').addEventListener('keydown', e => e.key === 'Enter' && sendCmd(e.target.value));
+async function saveClip(sec) { await api('POST', '/api/clips', { sec }); loadClips(); }
+async function toggleRec() { await api('POST', '/api/record', { on: !lastStatus?.recording?.on }); }
+
+// --- клипы
+let clips = [];
+async function loadClips() { clips = await api('GET', '/api/clips'); renderClips(); }
+function renderClips() {
+  const only = $('onlyUnlabeled').checked, box = $('clips');
+  const list = clips.filter(c => !only || !c.label);
+  $('nclips').textContent = `${clips.length}, без метки: ${clips.filter(c => !c.label).length}`;
+  box.innerHTML = '';
+  for (const c of list) {
+    const d = document.createElement('div'); d.className = 'clip' + (c.label ? ' labeled' : '');
+    const when = new Date(c.t * 1000).toLocaleString('ru-RU');
+    d.innerHTML = `<img loading="lazy" src="/clips/${c.id}.png" title="клик — играть">
+      <div class="meta"><strong>${when}</strong><span>${c.dur} с</span><span>${c.rms_db} дБ</span><span>${c.source || ''}</span>
+      <span class="spacer"></span><button class="small" data-del>удалить</button></div>
+      <div class="row" style="margin:4px 0"><audio controls preload="none" src="/clips/${c.id}.wav"></audio>
+        <label class="hint"><input type="checkbox" data-proc> с обработкой</label></div>
+      <div class="labels"></div>
+      <div class="row"><input class="note" placeholder="заметка" value=""></div>`;
+    const lab = d.querySelector('.labels');
+    for (const [k, name] of Object.entries(LABELS)) {
+      const b = document.createElement('button'); b.className = 'small' + (c.label === k ? ' sel' : ''); b.textContent = name;
+      b.onclick = async () => { Object.assign(c, await api('PATCH', `/api/clips/${c.id}`, { label: c.label === k ? null : k })); renderClips(); };
+      lab.appendChild(b);
+    }
+    const note = d.querySelector('.note'); note.value = c.note || '';
+    note.onchange = async () => { c.note = note.value; await api('PATCH', `/api/clips/${c.id}`, { note: note.value }); };
+    d.querySelector('img').onclick = () => d.querySelector('audio').play();
+    d.querySelector('[data-proc]').onchange = e => { const a = d.querySelector('audio'); a.src = `/clips/${c.id}.wav` + (e.target.checked ? `?proc=1&t=${Date.now()}` : ''); a.play(); };
+    d.querySelector('[data-del]').onclick = async () => { if (confirm('Удалить клип?')) { await api('DELETE', `/api/clips/${c.id}`); loadClips(); } };
+    box.appendChild(d);
+  }
+}
+$('onlyUnlabeled').onchange = renderClips;
+
+async function otaWifi() {
+  if (!confirm('Залить shahed-c6-app.bin на ESP по Wi-Fi? Плата перезагрузится (если не запустится — откатится сама).')) return;
+  $('otainfo').textContent = 'заливаю…';
+  const r = await api('POST', '/api/ota');
+  $('otainfo').textContent = r.ok ? '✓ готово, перезагрузка' : 'ошибка: ' + r.text;
+}
+async function loadFw() {
+  const l = await api('GET', '/api/fw');
+  $('fwlist').innerHTML = l.length ? l.map(f => `<a style="color:var(--accent)" href="/fw/${f.name}">${f.name}</a> · ${Math.round(f.size/1024)} КБ · ${new Date(f.mtime*1000).toLocaleString('ru-RU')}`).join('<br>') : 'сборок нет';
+}
+
+// --- ползунки ----------------------------------------------------------
+let P = {};                                   // параметры серверной обработки
+const W = { vol: 0 };                         // браузерные
+try { Object.assign(W, JSON.parse(localStorage.getItem('web') || '{}')); } catch (e) {}
+const ESP = [
+  { k: 'gain_db', name: 'Усиление', min: 0, max: 60, step: 0.5, u: 'дБ', cmd: v => `gain ${v}` },
+  { k: 'hpf', name: 'ФВЧ (срез низа)', min: 10, max: 300, step: 5, u: 'Гц', fmt: v => v ? v + ' Гц' : 'выкл', cmd: v => `hpf ${v}` },
+  { k: 'limit', name: 'Мягкий лимитер', bool: true, cmd: v => `limit ${v ? 1 : 0}` },
+];
+const SRV = [
+  { k: 'gain', name: 'Громкость', min: -20, max: 30, step: 0.5, u: 'дБ' },
+  { k: 'limiter', name: 'Лимитер', bool: true },
+  { k: 'lowcut', name: 'Срез низов', min: 0, max: 600, step: 10, fmt: v => v ? v + ' Гц' : 'выкл' },
+  { k: 'highcut', name: 'Срез верхов', min: 1000, max: 8000, step: 100, fmt: v => v >= 8000 ? 'выкл' : v + ' Гц' },
+  { k: 'eq_low', name: 'Низы (150 Гц)', min: -15, max: 15, step: 0.5, u: 'дБ' },
+  { k: 'eq_high', name: 'Верха (3 кГц)', min: -15, max: 15, step: 0.5, u: 'дБ' },
+  { k: 'eq_mid', name: 'Середина', min: -15, max: 15, step: 0.5, u: 'дБ' },
+  { k: 'eq_mid_f', name: 'Частота середины', min: 100, max: 4000, step: 25, u: 'Гц' },
+  { k: 'nr', name: 'Шумодав', min: 0, max: 40, step: 1, fmt: v => v ? '−' + v + ' дБ' : 'выкл' },
+  { k: 'nr_over', name: 'Агрессивность', min: 0.5, max: 4, step: 0.1, u: '×' },
+  { k: 'nr_smooth', name: 'Плавность шумодава', min: 0, max: 1, step: 0.05 },
+  { k: 'agc', name: 'АРУ (автоуровень)', bool: true },
+  { k: 'agc_target', name: 'АРУ: уровень', min: -40, max: -6, step: 1, u: 'дБ' },
+  { k: 'agc_max', name: 'АРУ: макс. подъём', min: 0, max: 40, step: 1, u: 'дБ' },
+  { k: 'wf_proc', name: 'Водопад: обработанный', bool: true },
+];
+const WEB = [{ k: 'vol', name: 'Громкость в наушниках', min: -30, max: 24, step: 1, u: 'дБ' }];
+const fmtV = (c, v) => c.fmt ? c.fmt(v) : `${v}${c.u ? ' ' + c.u : ''}`;
+const ctlEls = {};
+function buildCtl(box, list, onchange, live) {
+  for (const c of list) {
+    const row = document.createElement('div'); row.className = 'ctl';
+    row.innerHTML = `<label>${c.name}</label>` + (c.bool ? `<input type="checkbox">` : `<input type="range" min="${c.min}" max="${c.max}" step="${c.step}">`) + `<output></output>`;
+    const inp = row.querySelector('input'), out = row.querySelector('output');
+    const val = () => c.bool ? inp.checked : +inp.value;
+    inp.addEventListener(c.bool || !live ? 'change' : 'input', () => { out.textContent = c.bool ? '' : fmtV(c, val()); onchange(c, val()); });
+    if (!c.bool && !live) inp.addEventListener('input', () => out.textContent = fmtV(c, val()));
+    inp.addEventListener('pointerdown', () => inp.dataset.busy = 1);
+    inp.addEventListener('pointerup', () => setTimeout(() => delete inp.dataset.busy, 1500));
+    ctlEls[c.k] = { c, inp, out, set(v) { if (inp.dataset.busy) return; c.bool ? inp.checked = !!v : inp.value = v; out.textContent = c.bool ? '' : fmtV(c, v); } };
+    box.appendChild(row);
+  }
+}
+const pend = {}; let pendT;
+function setP(k, v) {
+  P[k] = v; pend[k] = v; renderP();
+  clearTimeout(pendT); pendT = setTimeout(() => { const b = { ...pend }; for (const x in pend) delete pend[x]; api('POST', '/api/proc', b); }, 80);
+}
+function renderP() {
+  for (const c of SRV) ctlEls[c.k]?.set(P[c.k]);
+  $('ab').classList.toggle('on', !!P.bypass); $('ab').textContent = P.bypass ? 'A/B: СЫРОЙ звук' : 'A/B: обработка вкл';
+  $('nrMode').value = P.nr_mode;
+}
+function syncEsp(st) { for (const c of ESP) if (st[c.k] != null) ctlEls[c.k].set(c.bool ? !!st[c.k] : st[c.k]); }
+function setVol(db) { W.vol = db; if (outGain) outGain.gain.value = 10 ** (db / 20); try { localStorage.setItem('web', JSON.stringify(W)); } catch (e) {} }
+buildCtl($('espCtl'), ESP, (c, v) => sendCmd(c.cmd(v)), false);
+buildCtl($('srvCtl'), SRV, (c, v) => setP(c.k, v), true);
+buildCtl($('webCtl'), WEB, (c, v) => setVol(v), true);
+ctlEls.vol.set(W.vol);
+async function loadProc() {
+  const d = await api('GET', '/api/proc'); P = d.params; renderP();
+  const esc = t => (t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  $('presets').innerHTML = d.presets.map(n => `<option value="${esc(n)}" title="${esc(d.notes[n])}">${esc(n)}</option>`).join('') || '<option value="">— нет пресетов —</option>';
+  const showNote = () => $('pnote').textContent = d.notes[$('presets').value] || '';
+  $('presets').onchange = showNote; showNote();
+}
+async function learnNoise() { await api('POST', '/api/proc/learn', { sec: 2 }); if (P.nr_mode !== 'profile') setP('nr_mode', 'profile'); if (!P.nr) setP('nr', 20); }
+async function savePreset() { const n = $('pname').value.trim(); if (!n) return; await api('POST', '/api/presets', { name: n }); $('pname').value = ''; loadProc(); }
+async function loadPreset() { const n = $('presets').value; if (n) { await api('POST', `/api/presets/${encodeURIComponent(n)}/load`); loadProc(); } }
+async function delPreset() { const n = $('presets').value; if (n && confirm(`Удалить пресет «${n}»?`)) { await api('DELETE', `/api/presets/${encodeURIComponent(n)}`); loadProc(); } }
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return; if (e.key === 'b' || e.key === 'и') setP('bypass', !P.bypass); });
+loadProc();
+
+connect();
+fetch('/api/status').then(r => r.json()).then(s => { onStatus(s); loadClips(); });
+loadFw();
+</script>
+</body>
+</html>

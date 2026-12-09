@@ -1,0 +1,49 @@
+menu "Shahed mic"
+
+config MIC_SCK_GPIO
+    int "INMP441 SCK (BCLK) GPIO"
+    default 3
+
+config MIC_WS_GPIO
+    int "INMP441 WS (LRCLK) GPIO"
+    default 5
+
+config MIC_SD_GPIO
+    int "INMP441 SD (data) GPIO"
+    default 4
+
+config MIC_RIGHT_CHANNEL
+    bool "Пин L/R микрофона подключён к VDD (правый канал)"
+    default n
+
+config MIC_GAIN_DB
+    int "Усиление по умолчанию, дБ (0 = старший 16 бит из 24)"
+    range 0 60
+    default 18
+
+config MIC_HPF_HZ
+    int "ФВЧ по умолчанию, Гц (0 = выкл)"
+    range 0 500
+    default 40
+
+config LINK_UART_BAUD
+    int "Скорость UART0 после старта"
+    default 921600
+
+config NET_DEFAULT_HOST
+    string "Сервер по умолчанию"
+    default "192.168.1.44"
+
+config NET_DEFAULT_PORT
+    int "Порт сервера для потока"
+    default 7700
+
+config NET_AP_PASS
+    string "Пароль точки доступа настройки (меньше 8 символов = открытая)"
+    default "shahedmic"
+
+config NET_STA_TIMEOUT_S
+    int "Через сколько секунд без Wi-Fi поднимать свою точку доступа"
+    default 15
+
+endmenu

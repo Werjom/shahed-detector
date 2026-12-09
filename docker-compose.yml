@@ -1,0 +1,17 @@
+services:
+  shahed:
+    build: ./server
+    container_name: shahed
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      - "127.0.0.1:8098:8098"
+      - "127.0.0.1:8099:8099"
+      - "7700:7700"   # ESP по Wi-Fi из домашней сети
+    volumes:
+      - /srv/data/shahed:/data
+      - /srv/hdd/shahed:/bulk   # архив, обзор, звук событий (HDD)
+      - ./firmware/out:/fw:ro
+      - ./bridge:/dl:ro
+    environment:
+      - TZ=Europe/Kyiv

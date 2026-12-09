@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>События</title>
+<style>
+:root {
+  --bg: #0f1115; --panel: #171a21; --line: #262b36; --text: #e6e8ee; --muted: #8a92a6; --accent: #6ea8fe;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+main { max-width: 1400px; margin: 0 auto; padding: 12px 16px 60px; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+button { background: #232834; color: var(--text); border: 1px solid #323948; border-radius: 7px; padding: 6px 11px; font: inherit; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { background: var(--accent); color: #0b1020; border-color: var(--accent); }
+button.small { padding: 3px 8px; font-size: 12px; }
+select, input[type=text], input[type=number] { background: #11141a; border: 1px solid #323948; color: var(--text); border-radius: 6px; padding: 5px 8px; font: inherit; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #232834; white-space: nowrap; }
+.chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, #888); }
+.chip.plain::before { display: none; }
+.sums { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.sum { min-width: 230px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; flex: 0 0 auto; }
+.sum.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.sum .t { font-weight: 700; font-size: 15px; }
+.sum .n { font-size: 26px; font-weight: 800; }
+.sum .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+@media (max-width: 420px) { .grid { grid-template-columns: 1fr; } }
+.ev { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.ev.done { border-left: 3px solid #3ecf8e; }
+.ev.hl { box-shadow: 0 0 0 2px var(--accent); }
+.ev img { width: 100%; height: 96px; object-fit: fill; border-radius: 6px; background: #000; cursor: pointer; display: block; }
+.ev .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.ev .head b { font-size: 15px; }
+.ev .why { font-size: 13px; }
+.ev audio { width: 100%; height: 34px; }
+.labs { display: flex; flex-wrap: wrap; gap: 4px; }
+.labs button { padding: 3px 8px; font-size: 12px; }
+.labs button.sel { background: var(--ok, #3ecf8e); color: #06140d; border-color: #3ecf8e; }
+.note { background: #11141a; border: 1px solid #323948; color: var(--text); border-radius: 6px; padding: 4px 8px; font: inherit; width: 100%; }
+details summary { cursor: pointer; color: var(--muted); }
+.mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 10px; }
+@media (max-width: 800px) { .mgrid { grid-template-columns: 1fr; } }
+.mgrid h3 { margin: 0 0 6px; font-size: 14px; }
+.ctl { display: grid; grid-template-columns: 170px 1fr 56px; gap: 8px; align-items: center; margin: 4px 0; }
+.ctl output { text-align: right; font-size: 12px; color: var(--muted); }
+@media (pointer: coarse) {
+  button { padding: 9px 13px; font-size: 15px; }
+  .labs button { padding: 7px 10px; font-size: 13px; }
+  select, input[type=text], .note { font-size: 16px; }
+  main { padding: 10px 10px 60px; }
+  .ctl { grid-template-columns: 120px 1fr 50px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div id="nav"></div>
+
+  <div class="card">
+    <div class="row">
+      <span class="muted">Период:</span>
+      <button data-d="1">сутки</button><button data-d="3" class="on">3 дня</button><button data-d="7">неделя</button><button data-d="30">месяц</button>
+      <select id="fMode"><option value="">день и ночь</option><option value="night">🌙 только ночь</option><option value="day">☀ только день</option></select>
+      <select id="fLabel"><option value="">все классы</option></select>
+      <label class="small muted"><input type="checkbox" id="fUnrev"> только неразобранные</label>
+      <span style="flex:1"></span>
+      <span class="muted small" id="count"></span>
+      <label class="small" title="поставил класс — из события сразу делается шаблон; снял — шаблон удаляется"><input type="checkbox" id="autoTpl"> автошаблон при разметке</label>
+      <button class="small" onclick="purge()" title="разобранные (с поставленным классом) останутся">🗑 удалить неразобранные за период</button>
+    </div>
+  </div>
+
+  <h2>Сводки <span class="muted small" style="text-transform:none;letter-spacing:0">— тап по сводке показывает только её события</span></h2>
+  <div class="sums" id="sums"></div>
+
+  <h2>События</h2>
+  <div class="grid" id="list"></div>
+  <div class="row" style="margin-top:10px"><button id="more" onclick="showMore()" hidden>показать ещё</button></div>
+
+  <h2 id="alertcfg">Тревога: откуда брать</h2>
+  <div class="card">
+    <div class="row">
+      <span>Область</span><select id="aOb"><option value="">— не выбрана —</option></select>
+      <input type="text" id="aKw" placeholder="свои слова через запятую: город, район, громада, соседние сёла" style="flex:1;min-width:240px">
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span>Местные каналы</span><input type="text" id="aCh" placeholder="напр. kievinform_ua1 — все их сообщения считаются «про нас»" style="flex:1;min-width:240px">
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span>Мои районы (рядом)</span><input type="text" id="aNear" placeholder="свой район, соседние районы, улицы, ТРЦ — упоминание = «рядом»" style="flex:1;min-width:240px">
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span>Токен alerts.in.ua</span><input type="text" id="aTok" placeholder="—" style="width:320px" autocomplete="off">
+      <label class="small"><input type="checkbox" id="aBoost"> во время тревоги — чувствительность как ночью (в режиме «Авто»)</label>
+      <button class="on" onclick="saveAlert()">Сохранить</button><span class="muted small" id="amsg"></span>
+    </div>
+    <p class="muted small" id="aSt"></p>
+    <p class="muted small">Без токена статус тревоги берётся по области с ubilling.net.ua (раз в минуту), что летит — из публичного канала Повітряних сил:
+      сообщение считается «про тебя», если в нём есть твоя область или слова выше. С токеном alerts.in.ua — тревога вплоть до громады и типы угроз от них.
+      Пустое поле токена — не менять, «-» — удалить.</p>
+  </div>
+
+  <h2 id="evcfg">Когда срабатывает событие</h2>
+  <div class="card">
+    <details id="modeBox"><summary>Настроить — отдельно для ☀ дня и 🌙 ночи, с проверкой на записи за сутки</summary>
+      <div class="muted small" style="margin:10px 0">
+        Каждые 0,5 с сервер смотрит на звук и ищет <b>повод</b>. Поводы, идущие подряд, склеиваются в одно событие (со звуком, в этой вкладке).
+        Поводов четыре — каждый включается и настраивается ниже. Во время тревоги в режиме «Авто» действуют ночные настройки.
+      </div>
+      <div class="row">
+        <span>Ночь с</span><input type="number" id="nFrom" min="0" max="23" style="width:64px"><span>до</span><input type="number" id="nTo" min="0" max="23" style="width:64px"><span class="muted small">часов (для режима «Авто»)</span>
+      </div>
+      <div class="mgrid" id="mgrid"></div>
+      <h3 style="margin:16px 0 6px">Общее</h3>
+      <div id="egrid" class="mgrid" style="margin-top:0"></div>
+      <div class="row" style="margin-top:12px">
+        <button onclick="previewCfg()">🔍 Проверить на записи за</button>
+        <select id="pvHours"><option value="3">3 ч</option><option value="6">6 ч</option><option value="12">12 ч</option><option value="24" selected>сутки</option></select>
+        <button class="on" onclick="saveCfg()">Сохранить</button>
+        <button onclick="resetCfg()">Сбросить по умолчанию</button>
+        <span class="muted small" id="mmsg"></span>
+      </div>
+      <div id="pv" style="margin-top:10px"></div>
+    </details>
+  </div>
+</main>
+
+<script src="/nav.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+let LABELS = {}, COLORS = {}, days = 3, EV = [], TOTAL = 0, limit = 60, focus = null, MODE = null;
+const col = l => COLORS[l] || '#9aa3b5';
+const REASON = { class: 'похоже', loud: 'громко', impulse: 'хлопки', tonal: 'гул' };
+const THREAT = { ballistic: 'баллистика', ballistic_missiles: 'баллистика', mig31k: 'МиГ-31К', mig31k_departure: 'МиГ-31К', cruise: 'крылатые',
+  cruise_missiles: 'крылатые', missile: 'ракеты', unspecified_missiles: 'ракеты', jet_drone: 'реактивные БпЛА', drones: 'дроны', kab: 'КАБ',
+  guided_aerial_bombs: 'КАБ', aviation: 'авиация', explosion: 'взрывы', air_defense: 'ПВО', incoming: 'летит', unknown: 'угроза' };
+const thr = t => THREAT[t] || t;
+const fmtT = t => new Date(t * 1000).toLocaleTimeString('ru-RU');
+const fmtD = t => new Date(t * 1000).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  if (!r.ok) { alert(await r.text()); throw new Error(r.status); }
+  return r.json();
+}
+
+function why(e) {
+  const r = e.reasons || {}, p = [];
+  if (r.class) p.push(`<span class="chip" style="--c:${col(r.class.label)}">похоже: ${esc(LABELS[r.class.label])} ${Math.round(r.class.score)}%</span>`);
+  if (r.loud) p.push(`<span class="chip plain">🔊 +${r.loud} дБ над фоном</span>`);
+  if (r.impulse) p.push(`<span class="chip plain">💥 хлопки ×${r.impulse}</span>`);
+  if (r.tonal) p.push(`<span class="chip plain">〰 гул ~${r.tonal} Гц</span>`);
+  return p.join(' ');
+}
+
+async function load() {
+  const now = Date.now() / 1000;
+  const t0 = focus ? focus.t0 - 1 : now - days * 86400, t1 = focus ? focus.t1 + 1 : now + 60;
+  const q = new URLSearchParams({ from: t0, to: t1, limit, mode: $('fMode').value, label: $('fLabel').value, unreviewed: $('fUnrev').checked ? 1 : '' });
+  const [d, sums] = await Promise.all([api('GET', '/api/events?' + q), api('GET', `/api/events/summary?days=${days}`)]);
+  EV = d.items; TOTAL = d.total;
+  $('count').textContent = `событий: ${TOTAL}${focus ? ' (в выбранной сводке)' : ''}`;
+  $('more').hidden = EV.length >= TOTAL;
+  renderSums(sums); renderList();
+}
+function showMore() { limit += 60; load(); }
+
+function renderSums(sums) {
+  $('sums').innerHTML = sums.map((g, i) => {
+    const cls = Object.entries(g.by_class).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="chip" style="--c:${col(k)}">${esc(LABELS[k] || k)} ${n}</span>`).join('');
+    const rs = Object.entries(g.by_reason).filter(([k]) => k !== 'class').map(([k, n]) => `<span class="chip plain">${REASON[k]} ${n}</span>`).join('');
+    const title = g.kind === 'night' ? `🌙 Ночь ${fmtD(g.t0)}` : `☀ День ${fmtD(g.t0)}`;
+    const on = focus && focus.key === g.kind + g.date ? ' on' : '';
+    return `<div class="sum${on}" onclick='pickSum(${JSON.stringify({ key: g.kind + g.date, t0: g.t0, t1: g.t1 })})'>
+      <div class="t">${title}</div><div class="muted small">${fmtT(g.t0).slice(0, 5)}–${fmtT(g.t1).slice(0, 5)} · пик ${g.peak} дБ</div>
+      <div><span class="n">${g.n}</span> <span class="muted">событий · разобрано ${g.labeled}</span></div>
+      <div class="chips">${cls}${rs}</div></div>`;
+  }).join('') || '<span class="muted">За период событий нет.</span>';
+}
+function pickSum(g) { focus = focus && focus.key === g.key ? null : g; limit = 200; load(); }
+
+function renderList() {
+  $('list').innerHTML = EV.map(e => {
+    const best = e.best ? `<span class="muted small">ближе всех: «${esc(e.best.name)}» ${Math.round(e.best.score)}%</span>` : '';
+    return `<div class="ev${e.label ? ' done' : ''}" id="e_${e.id}">
+      <div class="head">${e.alert ? '<span class="chip" style="--c:#f25555" title="во время официальной тревоги">🚨 тревога' + (e.threats?.length ? ': ' + e.threats.map(thr).join(', ') : '') + '</span>' : ''}<b>${fmtT(e.t0)}</b>
+        ${e.template_id ? '<span class="chip plain" title="по этому событию есть шаблон — участвует в сравнении">📎 шаблон</span>' : ''}<span class="muted small">${fmtD(e.t0)} · ${e.dur} с · ${e.mode === 'night' ? '🌙' : '☀'} · пик ${e.peak} дБ${e.bg != null ? ` (фон ${e.bg})` : ''}</span></div>
+      <img loading="lazy" src="/ev/${e.id}.png" onclick="this.parentNode.querySelector('audio').play()" title="тап — слушать">
+      <audio controls preload="none" src="/ev/${e.id}.ogg"></audio>
+      <div class="why">${why(e)}</div>${best}
+      <div class="labs">${Object.entries(LABELS).map(([k, n]) => `<button class="${e.label === k ? 'sel' : ''}" onclick="setLabel('${e.id}','${k}')">${esc(n)}</button>`).join('')}</div>
+      <input class="note" placeholder="заметка" value="${esc(e.note)}" onchange="api('PATCH','/api/events/${e.id}',{note:this.value})">
+      <div class="row">
+        <a class="small" href="/archive?t0=${e.t0}&t1=${e.t1}" style="color:var(--accent)">открыть в архиве</a>
+        <span style="flex:1"></span>
+        <button class="small" onclick="delEv('${e.id}')">✕</button>
+      </div></div>`;
+  }).join('') || '<span class="muted">Нет событий под фильтр.</span>';
+  if (location.hash) {
+    const el = document.getElementById('e_' + location.hash.slice(1));
+    if (el) { el.classList.add('hl'); el.scrollIntoView({ block: 'center' }); history.replaceState(null, '', location.pathname); }
+  }
+}
+async function setLabel(id, k) {
+  const e = EV.find(x => x.id === id), label = e.label === k ? null : k;
+  Object.assign(e, await api('PATCH', `/api/events/${id}`, { label }));
+  if (!('template_id' in e)) e.template_id = null;
+  renderList();  // перерисовать карточку: метка + «📎 шаблон»
+}
+async function purge() {
+  const now = Date.now() / 1000, t0 = focus ? focus.t0 - 1 : now - days * 86400, t1 = focus ? focus.t1 + 1 : now + 60;
+  if (!confirm('Удалить все НЕразобранные события за выбранный период? Размеченные останутся.')) return;
+  const r = await api('POST', '/api/events/purge', { from: t0, to: t1 });
+  alert(`Удалено: ${r.deleted}`); load();
+}
+async function delEv(id) { if (confirm('Удалить событие и его звук?')) { await api('DELETE', `/api/events/${id}`); load(); } }
+
+// настройки событий
+const GROUPS = [
+  { t: '🎯 Похоже на класс', d: 'главный алгоритм уверен в классе из списка — и звук громче фона (кроме гула мотора: далёкий шахед бывает не громче)', p: [
+    ['threshold', 'Порог «похоже»', 30, 95, 1, '%'], ['class_excess', 'Громче фона на', 0, 20, 1, 'дБ'], ['class_hold_s', 'Держится', 0.5, 10, 0.5, 'с']], classes: true },
+  { t: '🔊 Громко', d: 'уровень выше фона (медиана за минуту) — хлопнула дверь, проехала машина, взрыв рядом', on: 'loud', p: [
+    ['loud_db', 'Громче фона на', 6, 40, 1, 'дБ'], ['loud_min_level', 'И не тише', -90, -20, 1, 'дБFS']] },
+  { t: '💥 Хлопки', d: 'резкие короткие импульсы — выстрелы, очереди ППО, удары', on: 'impulse', p: [
+    ['impulse_min', 'Хлопков в секунду', 1, 10, 1, ''], ['impulse_excess', 'Громче фона на', 0, 20, 1, 'дБ']] },
+  { t: '〰 Гул мотора без шаблона', d: 'ровный «гребень» гармоник долго — мотор, даже если на него нет шаблона', on: 'tonal', p: [
+    ['tonal_hold_s', 'Держится', 1, 20, 0.5, 'с'], ['tonal_harm', 'Выраженность гармоник', 6, 30, 1, 'дБ'], ['tonal_hcount', 'Видимых гармоник', 20, 100, 5, '%']] },
+];
+const EP = [['gap_s', 'Склеивать, если разрыв до', 1, 20, 0.5, 'с'], ['pre_s', 'Запас звука до', 0, 10, 0.5, 'с'], ['post_s', 'Запас звука после', 0, 10, 0.5, 'с'],
+  ['max_len_s', 'Максимальная длина', 10, 300, 5, 'с'], ['min_hits', 'Отсев щелчков: минимум окон по 0,5 с', 1, 10, 1, '']];
+let CFG = null;
+const fmtNum = (v, st) => st < 1 ? (+v).toFixed(1) : Math.round(v);
+function slider(scope, key, [k, n, a, b, st, u], v) {
+  return `<div class="ctl"><label>${n}</label><input type="range" min="${a}" max="${b}" step="${st}" value="${v}" data-s="${scope}" data-p="${k}"
+    oninput="this.nextElementSibling.textContent=fmtNum(this.value,${st})+' ${u}'"><output>${fmtNum(v, st)} ${u}</output></div>`;
+}
+function renderCfg(c) {
+  CFG = c;
+  $('mgrid').innerHTML = ['day', 'night'].map(m => `<div><h3>${m === 'night' ? '🌙 Ночь' : '☀ День'}${MODE?.current === m ? ' <span class="muted small">(сейчас)</span>' : ''}</h3>` +
+    GROUPS.map(g => `<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:8px">
+      <div class="row"><b>${g.t}</b>${g.on ? `<label class="small"><input type="checkbox" data-s="${m}" data-f="${g.on}" ${c[m][g.on] ? 'checked' : ''}> включено</label>` : ''}</div>
+      <div class="muted small" style="margin:2px 0 4px">${g.d}</div>
+      ${g.p.map(p => slider(m, p[0], p, c[m][p[0]])).join('')}
+      ${g.classes ? `<div class="small muted" style="margin:6px 0 4px">Какие классы считать событием:</div><div class="row">${Object.entries(c.labels).filter(([k]) => k !== 'ignore').map(([k, n]) =>
+        `<label class="small"><input type="checkbox" data-s="${m}" data-c="${k}" ${c[m].classes.includes(k) ? 'checked' : ''}> ${esc(n)}${c.kinds[k] === 'threat' ? ' 🚨' : ''}</label>`).join('')}</div>` : ''}
+    </div>`).join('') + '</div>').join('');
+  $('egrid').innerHTML = `<div>${EP.slice(0, 3).map(p => slider('events', p[0], p, c.events[p[0]])).join('')}</div><div>${EP.slice(3).map(p => slider('events', p[0], p, c.events[p[0]])).join('')}</div>`;
+  $('pv').innerHTML = `<span class="muted small">Признаков звука накоплено за ${c.log_hours} ч — на них и проверяются настройки (без самого звука, мгновенно).</span>`;
+}
+function collect() {
+  const b = { day: {}, night: {}, events: {} };
+  document.querySelectorAll('[data-s][data-p]').forEach(i => b[i.dataset.s][i.dataset.p] = +i.value);
+  document.querySelectorAll('[data-s][data-f]').forEach(i => b[i.dataset.s][i.dataset.f] = i.checked);
+  for (const m of ['day', 'night']) b[m].classes = [...document.querySelectorAll(`[data-s="${m}"][data-c]:checked`)].map(i => i.dataset.c);
+  return b;
+}
+function pvBlock(title, r, cmp) {
+  const R = { class: '🎯 похоже', loud: '🔊 громко', impulse: '💥 хлопки', tonal: '〰 гул' };
+  const diff = cmp == null ? '' : r.n === cmp ? ' <span class="muted">(столько же)</span>' : ` <b style="color:${r.n < cmp ? '#3ecf8e' : '#f5a524'}">(${r.n > cmp ? '+' : ''}${r.n - cmp})</b>`;
+  return `<div><div class="small muted">${title}</div><div style="font-size:26px;font-weight:800">${r.n}${diff}</div>
+    <div class="row small">${Object.entries(r.by_reason).map(([k, v]) => `<span class="chip plain">${R[k] || k} ${v}</span>`).join('')}
+    ${Object.entries(r.by_class).map(([k, v]) => `<span class="chip" style="--c:${col(k)}">${esc(LABELS[k] || k)} ${v}</span>`).join('')}
+    ${Object.entries(r.by_mode).map(([k, v]) => `<span class="chip plain">${k === 'night' ? '🌙' : '☀'} ${v}</span>`).join('')}</div></div>`;
+}
+async function previewCfg() {
+  $('pv').innerHTML = '<span class="muted">считаю…</span>';
+  const r = await api('POST', '/api/events/preview', { ...collect(), hours: +$('pvHours').value });
+  $('pv').innerHTML = `<div class="small muted" style="margin-bottom:6px">За последние ${r.hours} ч записи (при тех же ответах алгоритмов):</div>
+    <div class="mgrid" style="margin-top:0">${pvBlock('с текущими настройками', r.current)}${pvBlock('с новыми (не сохранены)', r.new, r.current.n)}</div>
+    ${r.new.sample.length ? `<details style="margin-top:8px"><summary>какие события были бы с новыми (последние ${r.new.sample.length})</summary>
+      <div class="small" style="margin-top:6px">${r.new.sample.slice().reverse().map(e => `<div>${fmtD(e.t0)} ${fmtT(e.t0)} · ${e.dur} с · ${e.mode === 'night' ? '🌙' : '☀'} · ${
+        Object.keys(e.reasons).map(k => k === 'class' ? 'похоже: ' + (LABELS[e.reasons.class.label] || e.reasons.class.label) + ' ' + Math.round(e.reasons.class.score) + '%' : k).join(', ')}</div>`).join('')}</div></details>` : ''}`;
+}
+async function saveCfg() {
+  await api('POST', '/api/mode', { night_from: +$('nFrom').value, night_to: +$('nTo').value });
+  renderCfg(await api('POST', '/api/events/config', collect()));
+  $('mmsg').textContent = 'сохранено ✓'; setTimeout(() => $('mmsg').textContent = '', 2500);
+}
+async function resetCfg() {
+  if (!confirm('Вернуть все настройки событий по умолчанию? (списки классов сохранятся)')) return;
+  renderCfg(await api('POST', '/api/events/config', { reset: true }));
+}
+function renderModes(m) { MODE = m; $('nFrom').value = m.night_from; $('nTo').value = m.night_to; }
+
+// тревога
+async function loadAlert() {
+  const a = await api('GET', '/api/alert');
+  if (!$('aOb').options.length || $('aOb').options.length < 2) $('aOb').innerHTML += a.oblasts.map(o => `<option>${esc(o)}</option>`).join('');
+  $('aOb').value = a.cfg.oblast; $('aKw').value = a.cfg.keywords; $('aBoost').checked = a.cfg.boost;
+  $('aCh').value = a.cfg.local_channels || ''; $('aNear').value = a.cfg.near || '';
+  $('aTok').placeholder = a.cfg.token ? 'задан (пусто — не менять, «-» — удалить)' : 'нет — вставь, когда придёт';
+  const up = Object.entries(a.updated).map(([k, t]) => `${k} ${Math.round(Date.now() / 1000 - t)} с назад`).join(' · ');
+  $('aSt').innerHTML = `Сейчас: <b style="color:${a.active ? '#f25555' : '#3ecf8e'}">${a.active ? '🚨 тревога' : 'тревоги нет'}</b> · источники: ${up || '—'}` +
+    (Object.keys(a.errors).length ? ` · <span style="color:#f5a524">ошибки: ${esc(JSON.stringify(a.errors))}</span>` : '');
+}
+async function saveAlert() {
+  await api('POST', '/api/alert/config', { oblast: $('aOb').value, keywords: $('aKw').value, token: $('aTok').value, boost: $('aBoost').checked,
+    local_channels: $('aCh').value, near: $('aNear').value });
+  $('aTok').value = ''; $('amsg').textContent = 'сохранено ✓'; setTimeout(() => $('amsg').textContent = '', 2500); loadAlert();
+}
+
+// фильтры
+document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-d]').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  days = +b.dataset.d; focus = null; limit = 60; load();
+});
+['fMode', 'fLabel', 'fUnrev'].forEach(id => $(id).onchange = () => { limit = 60; load(); });
+
+(async () => {
+  const info = await api('GET', '/api/archive/info');
+  LABELS = info.labels; COLORS = info.colors;
+  $('fLabel').innerHTML += Object.entries(LABELS).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
+  renderModes(await api('GET', '/api/mode'));
+  renderCfg(await api('GET', '/api/events/config'));
+  if (location.hash === '#evcfg') { $('modeBox').open = true; setTimeout(() => $('evcfg').scrollIntoView(), 300); }
+  loadAlert();
+  $('autoTpl').checked = (await api('GET', '/api/events/autotemplate')).on;
+  $('autoTpl').onchange = async () => {
+    const back = $('autoTpl').checked && confirm('Включить автошаблон. Сделать шаблоны и из уже размеченных событий?');
+    const r = await api('POST', '/api/events/autotemplate', { on: $('autoTpl').checked, backfill: back });
+    if (back) alert(`Создано шаблонов: ${r.created}`);
+    load();
+  };
+  if (location.hash === '#alertcfg') setTimeout(() => $('alertcfg').scrollIntoView(), 300);
+  await load();
+  setInterval(() => { if (scrollY < 200 && ![...document.querySelectorAll('audio')].some(x => !x.paused) && !document.activeElement?.matches('input')) load(); }, 30000);
+})();
+</script>
+</body>
+</html>

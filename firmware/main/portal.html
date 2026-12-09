@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Микрофон — настройка</title>
+<style>
+:root{color-scheme:dark;font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif}
+body{margin:0;background:#0f1115;color:#e6e8ee}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 12px}
+.card{background:#171a21;border:1px solid #262b36;border-radius:12px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:13px;color:#8a92a6;margin:10px 0 4px}
+input,select{width:100%;box-sizing:border-box;background:#11141a;border:1px solid #323948;color:#e6e8ee;border-radius:8px;padding:10px;font:inherit}
+button{background:#232834;color:#e6e8ee;border:1px solid #323948;border-radius:8px;padding:10px 14px;font:inherit;cursor:pointer}
+button.p{background:#6ea8fe;color:#0b1020;border-color:#6ea8fe;font-weight:700;width:100%;margin-top:14px}
+.row{display:flex;gap:8px;align-items:center}
+.nets{max-height:220px;overflow:auto;margin-top:8px}
+.net{display:flex;justify-content:space-between;padding:9px 10px;border-radius:8px;cursor:pointer}
+.net:hover{background:#232834}
+.m{color:#8a92a6;font-size:13px}
+.ok{color:#3ecf8e}.bad{color:#f25555}
+table{width:100%;font-size:14px}td{padding:3px 0}td:first-child{color:#8a92a6;width:45%}
+details summary{cursor:pointer;color:#8a92a6;margin-top:12px}
+</style></head><body><main>
+<h1>🎙 Микрофон — настройка</h1>
+
+<div class="card"><table id="st"><tr><td>загрузка…</td></tr></table></div>
+
+<div class="card">
+  <div class="row"><b style="flex:1">Wi-Fi сеть</b><button onclick="scan()" id="sb">Найти сети</button></div>
+  <div class="nets" id="nets"></div>
+  <label>Имя сети (SSID)</label><input id="ssid" autocomplete="off">
+  <label>Пароль Wi-Fi <span class="m" id="ph"></span></label><input id="pass" type="password" autocomplete="off">
+
+  <details><summary>Сервер и дополнительно</summary>
+    <label>Сервер (IP в домашней сети)</label><input id="host">
+    <label>Порт</label><input id="port" type="number">
+    <label>Имя устройства</label><input id="name">
+    <label>Ключ сервера (необязательно) <span class="m" id="th"></span></label><input id="token" autocomplete="off">
+    <label>Пароль этой точки доступа (от 8 символов, пусто — не менять)</label><input id="ap_pass" autocomplete="off">
+  </details>
+  <button class="p" onclick="save()">Сохранить и перезагрузить</button>
+  <div class="m" id="msg" style="margin-top:8px"></div>
+</div>
+
+<div class="card">
+  <b>Обновить прошивку</b>
+  <p class="m">Файл <code>shahed-c6-app.bin</code> (не merged!). Если новая прошивка не запустится — плата сама откатится.</p>
+  <input type="file" id="fw" accept=".bin">
+  <button class="p" onclick="ota()">Загрузить прошивку</button>
+  <div class="m" id="omsg" style="margin-top:8px"></div>
+</div>
+<p class="m">Пароль/ключ: пустое поле — оставить как есть, «-» — очистить.</p>
+</main>
+<script>
+const $=i=>document.getElementById(i);let first=true;
+async function st(){try{const s=await (await fetch('/status.json')).json();
+ const rows=[['Устройство',s.name],['Прошивка',s.fw+' · '+s.part],['Работает',Math.floor(s.up/60)+' мин'],
+ ['Wi-Fi',s.ip?`<span class="ok">✓ ${s.ssid}</span> · ${s.ip} · ${s.rssi} дБм`:(s.ssid?`<span class="bad">нет связи с «${s.ssid}»</span> (код ${s.reason})`:'<span class="bad">сеть не задана</span>')],
+ ['Сервер',s.srv?`<span class="ok">✓ ${s.host}:${s.port}</span>`:`<span class="bad">нет</span> · ${s.host}:${s.port}`],
+ ['Точка настройки',s.ap?`${s.ap_ssid} · подключено ${s.ap_clients}`:'выключена']];
+ $('st').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+ if(first){first=false;$('ssid').value=s.ssid;$('host').value=s.host;$('port').value=s.port;$('name').value=s.name;
+  $('ph').textContent=s.has_pass?'(сохранён, пусто — не менять)':'';$('th').textContent=s.has_token?'(задан)':'';}
+}catch(e){}}
+async function scan(){$('sb').textContent='Ищу…';try{const l=await (await fetch('/scan.json')).json();
+ const u=new Map();l.forEach(n=>{if(n.ssid&&(!u.has(n.ssid)||u.get(n.ssid).rssi<n.rssi))u.set(n.ssid,n)});
+ $('nets').innerHTML=[...u.values()].sort((a,b)=>b.rssi-a.rssi).map(n=>`<div class="net" data-s="${encodeURIComponent(n.ssid)}"><span>${n.open?'':'🔒 '}${n.ssid.replace(/</g,'&lt;')}</span><span class="m">${n.rssi} дБм</span></div>`).join('')||'<div class="m">ничего не найдено</div>';
+ document.querySelectorAll('.net').forEach(e=>e.onclick=()=>{$('ssid').value=decodeURIComponent(e.dataset.s);$('pass').focus()});
+}finally{$('sb').textContent='Найти сети'}}
+async function save(){const f=new URLSearchParams();['ssid','pass','host','port','name','token','ap_pass'].forEach(k=>f.append(k,$(k).value));
+ $('msg').textContent='Сохраняю…';const r=await fetch('/save',{method:'POST',body:f,headers:{'X-Token':$('token').value}});
+ $('msg').innerHTML=r.ok?'✓ Сохранено. Плата перезагружается и подключится к «'+$('ssid').value.replace(/</g,'&lt;')+'». Если не выйдет за 15 с — эта точка появится снова.':'Ошибка: '+await r.text();}
+async function ota(){const f=$('fw').files[0];if(!f)return;$('omsg').textContent='Загружаю '+Math.round(f.size/1024)+' КБ…';
+ const r=await fetch('/ota',{method:'POST',body:f,headers:{'X-Token':$('token').value}});
+ $('omsg').textContent=r.ok?'✓ Готово, перезагрузка…':'Ошибка: '+await r.text();}
+st();setInterval(st,3000);
+</script></body></html>

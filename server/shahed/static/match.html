@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сравнение с шаблонами</title>
+<style>
+:root {
+  --bg: #0f1115; --panel: #171a21; --line: #262b36; --text: #e6e8ee; --muted: #8a92a6; --accent: #6ea8fe;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+main { max-width: 1280px; margin: 0 auto; padding: 12px 16px 40px; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 20px 0 8px; font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.top { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; }
+@media (max-width: 900px) { .top { grid-template-columns: 1fr; } }
+.head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.head .t { font-weight: 700; font-size: 16px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #f25555; display: inline-block; }
+.dot.ok { background: #3ecf8e; }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+.verdict { display: flex; flex-direction: column; gap: 6px; min-height: 170px; justify-content: center; }
+.verdict .cls { font-size: clamp(30px, 9vw, 44px); font-weight: 800; line-height: 1.05; letter-spacing: -.01em; }
+.verdict .tpl { font-size: 17px; }
+.verdict .meta { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.verdict .meta b { color: var(--text); font-weight: 600; }
+.classes { display: grid; gap: 6px; }
+.crow { display: grid; grid-template-columns: minmax(96px, 130px) 1fr 44px; align-items: center; gap: 10px; }
+.bar { height: 12px; background: #0b0d12; border-radius: 6px; overflow: hidden; position: relative; }
+.bar i { display: block; height: 100%; width: 0; border-radius: 6px; transition: width .35s; }
+.bar .thr { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #fff6; }
+.num { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #232834; white-space: nowrap; }
+.chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, #888); }
+canvas { display: block; width: 100%; }
+.readouts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; font-variant-numeric: tabular-nums; font-size: 13px; }
+.readouts span b { color: var(--muted); font-weight: 500; margin-right: 4px; }
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+tr.best td { background: #ffffff08; }
+tr.grp td { background: #1c2029; cursor: pointer; border-bottom: 1px solid #2c3240; padding-top: 9px; padding-bottom: 9px; }
+tr.grp.hot td { background: #232a38; }
+tr.grp .tw { display: inline-block; width: 14px; color: var(--muted); }
+tr.grp .gname { font-weight: 700; }
+tr.off { opacity: .45; }
+td.sc { width: 32%; }
+td.sc .bar { height: 14px; }
+.tname { background: transparent; border: 1px solid transparent; color: var(--text); font: inherit; padding: 3px 6px; border-radius: 6px; width: 100%; min-width: 160px; }
+.tname:hover, .tname:focus { border-color: #323948; background: #11141a; outline: none; }
+select, input[type=number], input[type=text] { background: #11141a; border: 1px solid #323948; color: var(--text); border-radius: 6px; padding: 5px 8px; font: inherit; }
+button { background: #232834; color: var(--text); border: 1px solid #323948; border-radius: 7px; padding: 6px 11px; font: inherit; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }
+button.icon { padding: 3px 8px; font-size: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tabs button.on { background: var(--accent); color: #0b1020; border-color: var(--accent); }
+.tablewrap { overflow-x: auto; }
+img.spec { height: 60px; width: 240px; object-fit: fill; border-radius: 4px; display: block; background: #000; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 12px; }
+nav a.tab { color: var(--muted); text-decoration: none; padding: 7px 14px; border-radius: 8px; font-weight: 600; }
+nav a.tab.on { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+a { color: var(--accent); }
+
+@media (pointer: coarse) {
+  button { padding: 9px 13px; font-size: 15px; }
+  button.small, button.icon { padding: 7px 11px; }
+  select, input[type=text], input[type=number], .note, .tname { font-size: 16px; }
+  main { padding-left: 10px; padding-right: 10px; }
+  input[type=range] { height: 28px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div id="nav"></div>
+
+  <div class="top">
+    <div class="card verdict" id="verdict">
+      <div class="muted small">Сейчас похоже на</div>
+      <div class="cls" id="vCls">—</div>
+      <div class="tpl" id="vTpl">&nbsp;</div>
+      <div class="meta">
+        <span>совпадение <b id="vScore">—</b></span>
+        <span>держится <b id="vRun">—</b></span>
+        <span id="vTrend"></span>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <span class="muted small">Отметить последние 15 с:</span>
+        <button class="icon" onclick="quickMark('loud')">🔊 Громко</button>
+        <button class="icon" onclick="quickMark('attention')">⚠ Обрати внимание</button>
+        <button class="icon" onclick="quickMark('similar')">≈ Похоже на текущее</button>
+        <span class="muted small" id="markOk"></span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <span class="muted small">По классам — <b id="mainName">главный алгоритм</b></span>
+        <label class="small muted">порог «похоже» (для текущего режима) <input type="number" id="thr" min="0" max="100" step="1" style="width:64px"> %</label>
+      </div>
+      <div class="classes" id="classes"></div>
+    </div>
+  </div>
+
+  <h2 id="alert">Тревога</h2>
+  <div class="card" id="alertCard"><span class="muted">загрузка…</span></div>
+
+  <h2>Последние события <a class="small" href="/events" style="text-transform:none;letter-spacing:0">все →</a></h2>
+  <div class="card" id="events"></div>
+
+  <h2>Все алгоритмы сейчас <a class="small" href="/algos" style="text-transform:none;letter-spacing:0">настроить →</a></h2>
+  <div class="card row" id="dets" style="gap:14px"></div>
+
+  <h2>Отпечаток: микрофон (заливка) против лучшего шаблона (линия)</h2>
+  <div class="card">
+    <canvas id="fpc" height="170"></canvas>
+    <div class="readouts" id="readouts"></div>
+  </div>
+
+  <h2>История (6 минут)</h2>
+  <div class="card">
+    <canvas id="hist" height="90"></canvas>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <h2>Шаблоны <span class="muted small" id="tcount"></span></h2>
+  <div class="card tablewrap">
+    <table>
+      <thead><tr><th></th><th>Название</th><th>Класс</th><th>Совпадение сейчас</th><th>Тон / гребень</th><th>Длит.</th><th></th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <h2>Классы <span class="muted small" style="text-transform:none;letter-spacing:0">— свои классы: «Собака», «Разговор», «Сирена»… помехи отсекают ложные, угрозы — будят</span></h2>
+  <div class="card tablewrap">
+    <table id="clsTable"></table>
+    <div class="row" style="margin-top:10px">
+      <input type="color" id="ncColor" value="#8e7cc3" style="width:44px;height:34px;padding:0;border:0;background:none">
+      <input type="text" id="ncName" placeholder="Название, напр. «Собака»" style="flex:1;min-width:180px">
+      <select id="ncKind"><option value="noise">🔇 помеха (отсекает ложные)</option><option value="threat">🚨 угроза (будит)</option></select>
+      <label class="small"><input type="checkbox" id="ncTrans"> взрывной</label>
+      <button class="primary" onclick="addClass()">Добавить класс</button>
+    </div>
+  </div>
+
+  <h2>Новый шаблон</h2>
+  <div class="card">
+    <div class="row tabs" style="margin-bottom:10px">
+      <button id="tabLive" class="on" onclick="tab('live')">Из живого звука</button>
+      <button id="tabClip" onclick="tab('clip')">Из клипа</button>
+    </div>
+    <div class="row" id="fromLive">
+      <span>последние</span><input type="number" id="liveSec" value="10" min="2" max="300" style="width:72px"><span>с</span>
+    </div>
+    <div class="row" id="fromClip" hidden>
+      <select id="clipSel" style="max-width:420px"></select>
+      <span>с</span><input type="number" id="clipA" step="0.5" min="0" style="width:72px" placeholder="0">
+      <span>по</span><input type="number" id="clipB" step="0.5" min="0" style="width:72px" placeholder="конец">
+    </div>
+    <div class="row" style="margin-top:10px">
+      <input type="text" id="newName" placeholder="Название, например «Мотоцикл по улице ночью»" style="flex:1;min-width:240px">
+      <select id="newLabel"></select>
+      <button class="primary" onclick="createTpl()">Создать шаблон</button>
+    </div>
+    <p class="muted small" style="margin-bottom:0">Шаблон — кусок звука, нарезанный на отпечатки по 1 с (шаг 0,5 с). Сравнение ищет ближайший отпечаток в каждом шаблоне.
+      Чтобы убрать ложные срабатывания, добавляй шаблоны фона, мотоциклов и машин с класcом «Мотоцикл», «Машина» или «Игнорировать».</p>
+  </div>
+</main>
+
+<script src="/nav.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let LABELS = {}, COLORS = {}, TPL = [], THR = 40, last = null, history = [], EVENTS = [];
+const REASON = { class: 'похоже', loud: 'громко', impulse: 'хлопки', tonal: 'гул с гармониками' };
+function evText(e) {
+  const r = e.reasons || {}, p = [];
+  if (r.class) p.push(`похоже на ${LABELS[r.class.label] || r.class.label} (${Math.round(r.class.score)}%)`);
+  if (r.loud) p.push(`громко +${r.loud} дБ`);
+  if (r.impulse) p.push(`хлопки ×${r.impulse}`);
+  if (r.tonal) p.push(`гул ~${r.tonal} Гц`);
+  return (e.alert ? '🚨 ' : '') + p.join(' · ');
+}
+const fmtHM = t => new Date(t * 1000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+let showAllFeed = false;
+function renderAlert(a) {
+  const box = $('alertCard'); if (!box) return;
+  if (!a.cfg.oblast && !a.cfg.keywords) {
+    box.innerHTML = `<b>Не задана область.</b> <a href="/events#alertcfg">Укажи область и свой город/район</a> — тогда здесь будет статус тревоги и что летит.`;
+    return;
+  }
+  const feed = (showAllFeed ? a.feed : a.feed.filter(p => p.rel)).slice(0, 8);
+  const src = a.cfg.token ? 'alerts.in.ua' : 'ubilling (по области) — токен alerts.in.ua даст точность до громады';
+  box.innerHTML = `
+    <div class="row" style="gap:14px">
+      <span style="font-size:24px;font-weight:800;color:${a.active ? '#f25555' : '#3ecf8e'}">${a.active ? '🚨 Тревога' : '✓ Тревоги нет'}</span>
+      ${a.active && a.since ? `<span class="muted">с ${fmtHM(a.since)}</span>` : ''}
+      <span class="muted small">${esc(a.cfg.oblast || '')}${a.cfg.keywords ? ' · ' + esc(a.cfg.keywords) : ''}</span>
+    </div>
+    ${a.near?.length ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#f2555533;border:1px solid #f25555"><b>⚠ Рядом (${a.near.length}):</b> ${esc(a.near[0].text)} <span class="muted">${fmtHM(a.near[0].t)}</span></div>` : ''}
+    ${a.threats.length ? `<div class="row" style="margin-top:8px">${a.threats.map(t => `<span class="chip" style="--c:#f25555">${esc(t.name)}</span>`).join('')}</div>` : ''}
+    ${a.locations?.length ? `<div class="muted small" style="margin-top:4px">${esc(a.locations.join(', '))}</div>` : ''}
+    <div class="row" style="margin:12px 0 4px"><span class="muted small">Каналы — ${showAllFeed ? 'все сообщения' : 'про твой регион'}</span>
+      <button class="icon" onclick="showAllFeed=!showAllFeed;renderAlert(NAV.alert||lastAlert)">${showAllFeed ? 'только мой регион' : 'показать все'}</button></div>
+    ${feed.map(p => `<div class="small" style="padding:5px 6px;border-bottom:1px solid var(--line);${p.near ? 'background:#f2555522;border-left:3px solid #f25555' : p.types.includes('allclear') ? 'color:#3ecf8e' : ''}">
+      <span class="muted">${fmtHM(p.t)}</span> ${p.near ? '<b style="color:#ff8080">РЯДОМ</b> ' : ''}${esc(p.text)} <span class="muted" style="font-size:11px">· ${esc(p.ch === 'kpszsu' ? 'Повітряні сили' : p.ch)}</span></div>`).join('') || '<div class="muted small">за последнее время ничего</div>'}
+    <div class="muted small" style="margin-top:6px">Статус: ${src}${Object.keys(a.errors).length ? ' · ⚠ ' + esc(Object.entries(a.errors).map(([k, v]) => k + ': ' + v).join('; ')) : ''}</div>`;
+  lastAlert = a;
+}
+let lastAlert = null;
+addEventListener('alertstate', e => renderAlert(e.detail));
+function renderEvents() {
+  const box = $('events'); if (!box) return;
+  box.innerHTML = EVENTS.length ? EVENTS.map(e => {
+    const lab = e.label || e.reasons?.class?.label;
+    return `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line);flex-wrap:nowrap">
+      <span class="chip" style="--c:${lab ? col(lab) : '#9aa3b5'}">${new Date(e.t0 * 1000).toLocaleTimeString('ru-RU')} ${e.mode === 'night' ? '🌙' : '☀'}</span>
+      <span class="small" style="flex:1">${esc(evText(e))} <span class="muted">· ${e.dur} с</span></span>
+      <button class="icon" onclick="new Audio('/ev/${e.id}.ogg').play()">▶</button>
+      <a class="small" href="/events#${e.id}">разобрать</a></div>`;
+  }).join('') : '<span class="muted small">Пока ничего. Сюда попадают моменты, которые система сочла стоящими внимания.</span>';
+}
+const col = l => COLORS[l] || '#555';
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  if (!r.ok) { alert(await r.text()); throw new Error(r.status); }
+  return r.json();
+}
+
+// --- классы
+function renderClassRows() {
+  $('classes').innerHTML = Object.entries(LABELS).map(([k, n]) =>
+    `<div class="crow"><span class="chip" style="--c:${col(k)}">${esc(n)}</span>
+     <div class="bar"><i id="cb_${k}" style="background:${col(k)}"></i><span class="thr" style="left:${THR}%"></span></div>
+     <span class="num" id="cn_${k}">—</span></div>`).join('');
+  $('newLabel').innerHTML = Object.entries(LABELS).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
+  $('legend').innerHTML = Object.entries(LABELS).map(([k, n]) => `<span class="chip" style="--c:${col(k)}">${esc(n)}</span>`).join('') +
+    `<span class="chip" style="--c:#2a2f3a">ниже порога</span>`;
+}
+
+// --- шаблоны
+let COLLAPSED = {};
+try { COLLAPSED = JSON.parse(localStorage.getItem('tplCollapsed') || '{}'); } catch (e) {}
+function tplRow(t) {
+  return `
+    <tr id="tr_${t.id}" class="g_${t.label} ${t.enabled ? '' : 'off'}" ${COLLAPSED[t.label] !== false ? 'hidden' : ''}>
+      <td><input type="checkbox" ${t.enabled ? 'checked' : ''} title="участвует в сравнении" onchange="patchT('${t.id}',{enabled:this.checked})"></td>
+      <td><input class="tname" value="${esc(t.name)}" onchange="patchT('${t.id}',{name:this.value})">
+        <div class="muted small" style="padding-left:7px">${esc(srcText(t))}</div></td>
+      <td><select onchange="patchT('${t.id}',{label:this.value})">${Object.entries(LABELS).map(([k, n]) => `<option value="${k}" ${k === t.label ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td>
+      <td class="sc"><div class="row" style="flex-wrap:nowrap"><div class="bar" style="flex:1"><i id="tb_${t.id}" style="background:${col(t.label)}"></i><span class="thr" style="left:${THR}%"></span></div>
+        <span class="num" id="tn_${t.id}" style="width:44px">—</span></div></td>
+      <td class="small">${t.harm > 8 ? t.f0 + ' Гц' : '<span class="muted">нет тона</span>'} / ${t.harm} дБ</td>
+      <td class="small">${t.dur} с</td>
+      <td><div class="row" style="flex-wrap:nowrap">
+        <button class="icon" onclick="playT('${t.id}', this)">▶</button>
+        <button class="icon" onclick="toggleSpec('${t.id}')" title="спектрограмма">▦</button>
+        <button class="icon" onclick="delT('${t.id}', '${esc(t.name).replace(/'/g, '')}')" title="удалить">✕</button></div></td>
+    </tr>
+    <tr id="sp_${t.id}" class="gs_${t.label}" hidden><td></td><td colspan="6"><img class="spec" loading="lazy" data-src="/t/${t.id}.png"></td></tr>`;
+}
+function renderTemplates() {
+  $('tcount').textContent = `${TPL.length}, включено ${TPL.filter(t => t.enabled).length}`;
+  const groups = Object.keys(LABELS).map(k => [k, TPL.filter(t => t.label === k)]).filter(([, l]) => l.length);
+  $('tbody').innerHTML = groups.map(([k, list]) => {
+    const on = list.filter(t => t.enabled).length, open = COLLAPSED[k] === false;
+    return `<tr class="grp" id="gr_${k}" onclick="toggleGroup('${k}', event)">
+      <td><input type="checkbox" ${on === list.length ? 'checked' : ''} ${on && on < list.length ? 'data-part="1"' : ''} title="включить/выключить всю группу" onclick="event.stopPropagation()" onchange="groupEnable('${k}', this.checked)"></td>
+      <td colspan="2"><span class="tw">${open ? '▾' : '▸'}</span> <span class="chip" style="--c:${col(k)}"><span class="gname">${esc(LABELS[k])}</span></span>
+        <span class="muted small">${list.length} шабл.${on < list.length ? ` · включено ${on}` : ''}</span>
+        <div class="muted small" id="gt_${k}" style="padding-left:20px"></div></td>
+      <td class="sc"><div class="row" style="flex-wrap:nowrap"><div class="bar" style="flex:1"><i id="gb_${k}" style="background:${col(k)}"></i><span class="thr" style="left:${THR}%"></span></div>
+        <span class="num" id="gn_${k}" style="width:44px">—</span></div></td>
+      <td colspan="3" class="small muted">${open ? 'свернуть' : 'развернуть'}</td></tr>` + list.map(tplRow).join('');
+  }).join('');
+  document.querySelectorAll('[data-part]').forEach(i => i.indeterminate = true);
+  if (last) applyMatch(last);
+}
+function toggleGroup(k, e) {
+  if (e.target.closest('input,button,select')) return;
+  COLLAPSED[k] = COLLAPSED[k] === false;  // по умолчанию свёрнуто
+  try { localStorage.setItem('tplCollapsed', JSON.stringify(COLLAPSED)); } catch (err) {}
+  renderTemplates();
+}
+async function groupEnable(k, on) {
+  for (const t of TPL.filter(t => t.label === k && t.enabled !== on)) await api('PATCH', `/api/templates/${t.id}`, { enabled: on });
+}
+function srcText(t) {
+  const s = t.source || {};
+  if (s.type === 'clip') return `из клипа ${s.clip}${s.range ? ` · ${s.range[0]}–${s.range[1].toFixed(1)} с` : ''}${s.note ? ' · ' + s.note.slice(0, 70) : ''}`;
+  if (s.type === 'archive') return `из архива · ${new Date(s.t0 * 1000).toLocaleString('ru-RU')} (${(s.t1 - s.t0).toFixed(1)} с)`;
+  if (s.type === 'live') return `живой звук · ${new Date(s.at * 1000).toLocaleString('ru-RU')}`;
+  return '';
+}
+async function patchT(id, body) { await api('PATCH', `/api/templates/${id}`, body); }
+async function delT(id, name) { if (confirm(`Удалить шаблон «${name}»?`)) await api('DELETE', `/api/templates/${id}`); }
+let audio;
+function playT(id, btn) {
+  if (audio && !audio.paused && audio.dataset.id === id) { audio.pause(); btn.textContent = '▶'; return; }
+  if (audio) audio.pause();
+  document.querySelectorAll('button.icon').forEach(b => b.textContent === '■' && (b.textContent = '▶'));
+  audio = new Audio(`/t/${id}.wav`); audio.dataset.id = id; audio.play(); btn.textContent = '■';
+  audio.onended = () => btn.textContent = '▶';
+}
+function toggleSpec(id) { const r = $('sp_' + id), img = r.querySelector('img'); if (!img.src) img.src = img.dataset.src; r.hidden = !r.hidden; }
+
+// --- живое сравнение
+const TREND = { up: '↑ приближается', down: '↓ удаляется' };
+function applyMatch(m) {
+  last = m;
+  const b = m.best, above = b && b.score >= THR;
+  const noTpl = m.main === 'templates' && !TPL.some(t => t.enabled);
+  $('vCls').textContent = above ? LABELS[b.label] : noTpl ? 'нет шаблонов' : 'ничего похожего';
+  $('vCls').style.color = above ? col(b.label) : 'var(--muted)';
+  const tb = m.templates_best;
+  $('vTpl').textContent = m.main === 'templates' ? (b ? `«${b.name}»` : '')
+    : `по алгоритму «${m.main_title}»` + (tb && tb.label === b?.label ? ` · шаблон «${tb.name}»` : '');
+  $('vTpl').style.opacity = above ? 1 : .5;
+  $('vScore').textContent = b ? b.score.toFixed(0) + ' %' : '—';
+  $('vRun').textContent = m.run?.label ? `${Math.round(m.run.sec)} с` : '—';
+  const L = m.live, tr = L.level_trend > 0.4 || L.slope > 0.08 ? 'up' : (L.level_trend < -0.4 || L.slope < -0.08) ? 'down' : null;
+  $('vTrend').innerHTML = above && tr ? `<b>${TREND[tr]}</b>` : '';
+  if ($('mainName')) $('mainName').textContent = m.main_title ? `главный: ${m.main_title}` : 'главный алгоритм';
+  for (const k in LABELS) {
+    const v = m.classes?.[k];
+    const i = $('cb_' + k); if (i) i.style.width = (v || 0) + '%';
+    const n = $('cn_' + k); if (n) n.textContent = v != null ? v.toFixed(0) + '%' : '—';
+  }
+  const bestId = b?.id;
+  const gBest = {};
+  for (const r of m.ranking || []) {
+    const i = $('tb_' + r.id); if (i) i.style.width = r.score + '%';
+    const n = $('tn_' + r.id); if (n) n.textContent = r.score.toFixed(0) + '%';
+    const tr = $('tr_' + r.id); if (tr) tr.classList.toggle('best', r.id === bestId);
+    const t = TPL.find(x => x.id === r.id);
+    if (t && (!gBest[t.label] || r.score > gBest[t.label].score)) gBest[t.label] = { score: r.score, name: t.name };
+  }
+  const topLabel = (m.templates_best || b)?.label;
+  for (const k in LABELS) {
+    const g = gBest[k], i = $('gb_' + k); if (!i) continue;
+    i.style.width = (g ? g.score : 0) + '%';
+    $('gn_' + k).textContent = g ? g.score.toFixed(0) + '%' : '—';
+    $('gt_' + k).textContent = g ? `лучший: «${g.name}»` : '';
+    $('gr_' + k).classList.toggle('hot', k === topLabel);
+  }
+  $('readouts').innerHTML = [
+    ['уровень', `${L.level.toFixed(1)} дБ`], ['над фоном', L.excess != null ? `${L.excess > 0 ? '+' : ''}${L.excess} дБ` : '—'], ['тренд', `${L.level_trend > 0 ? '+' : ''}${L.level_trend} дБ/с`],
+    ['тон', L.harm > 8 ? `${L.f0} Гц` : '—'], ['гребень', `${L.harm.toFixed(1)} дБ`],
+    ['стабильность', L.stab < 3 ? `${L.stab} полутон` : '—'], ['доплер', L.harm > 8 ? `${L.slope > 0 ? '+' : ''}${L.slope} пт/с` : '—'],
+    ['импульсы', `${L.onsets}/с`], ['пик/RMS', `${L.crest.toFixed(1)} дБ`],
+  ].map(([k, v]) => `<span><b>${k}</b>${v}</span>`).join('');
+  drawFp(L.shape, (m.templates_best || b)?.shape, b ? col(b.label) : '#888');
+  const DN = { templates: 'A Шаблоны', engine: 'B Мотор', yamnet: 'C Нейросеть', vote: 'D Голосование' };
+  $('dets').innerHTML = Object.entries(m.dets || {}).map(([n, r]) => {
+    const hit = r.best && r.score >= THR;
+    return `<span class="chip" style="--c:${hit ? col(r.best) : '#3a4050'};${n === m.main ? 'outline:1px solid var(--accent)' : ''}" title="${n === m.main ? 'главный' : 'в тени'}">
+      ${DN[n] || n}: ${hit ? esc(LABELS[r.best]) + ' ' + Math.round(r.score) + '%' : '<span class="muted">ничего</span>'}${n === m.main ? ' ★' : ''}</span>`;
+  }).join('') || '<span class="muted small">все выключены</span>';
+}
+
+// отпечаток: 32 полосы
+const fpc = $('fpc');
+const MEL_TICKS = [[0, '50'], [7, '200'], [13, '500'], [18, '1k'], [24, '2k'], [28, '4k'], [31, '8k']];
+function drawFp(live, tpl, c) {
+  const W = fpc.width = fpc.clientWidth * devicePixelRatio, H = fpc.height = 170 * devicePixelRatio, g = fpc.getContext('2d');
+  const n = live.length, bw = W / n, y0 = H * 0.5, k = (H * 0.42) / 24;
+  g.clearRect(0, 0, W, H);
+  g.strokeStyle = '#ffffff14'; g.lineWidth = 1;
+  for (const db of [-18, -12, -6, 0, 6, 12, 18]) { const y = y0 - db * k; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  g.fillStyle = '#6ea8fe88';
+  live.forEach((v, i) => { const h = Math.max(-24, Math.min(24, v)) * k; g.fillRect(i * bw + 1, h > 0 ? y0 - h : y0, bw - 2, Math.abs(h)); });
+  if (tpl) {
+    g.strokeStyle = c; g.lineWidth = 3 * devicePixelRatio; g.beginPath();
+    tpl.forEach((v, i) => { const x = i * bw + bw / 2, y = y0 - Math.max(-24, Math.min(24, v)) * k; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+  }
+  g.fillStyle = '#ffffff66'; g.font = `${11 * devicePixelRatio}px sans-serif`;
+  for (const [i, t] of MEL_TICKS) g.fillText(t + ' Гц', i * bw + 2, H - 4);
+}
+
+// история
+const hc = $('hist');
+function drawHist() {
+  const W = hc.width = hc.clientWidth * devicePixelRatio, H = hc.height = 90 * devicePixelRatio, g = hc.getContext('2d');
+  g.fillStyle = '#0b0d12'; g.fillRect(0, 0, W, H);
+  const N = 720, bw = W / N, off = N - history.length;
+  history.forEach((h, i) => {
+    const hh = Math.max(2, h.score / 100 * H);
+    g.fillStyle = h.label ? col(h.label) : '#2a2f3a';
+    g.fillRect((off + i) * bw, H - hh, Math.ceil(bw), hh);
+  });
+  const y = H - THR / 100 * H; g.strokeStyle = '#ffffff55'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#ffffff66'; g.font = `${10 * devicePixelRatio}px sans-serif`;
+  for (let m = 1; m <= 5; m++) { const x = W - m * 120 * bw; g.fillRect(x, 0, 1, 6); g.fillText(`−${m} мин`, x + 3, 12 * devicePixelRatio); }
+}
+addEventListener('resize', () => { drawHist(); last && drawFp(last.live.shape, last.best?.shape, last.best ? col(last.best.label) : '#888'); });
+
+// --- WebSocket
+function connect() {
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'init') {
+      LABELS = m.labels; COLORS = m.colors; TPL = m.templates; THR = m.threshold; history = m.history; EVENTS = m.recent_events || [];
+      renderEvents(); if (m.alert) renderAlert(m.alert);
+      $('thr').value = THR; renderClassRows(); renderTemplates(); drawHist();
+    } else if (m.type === 'templates') { TPL = m.templates; renderTemplates(); if (CLS.length) loadClasses(); }
+    else if (m.type === 'status') { /* состояние показывает общая шапка */ }
+    else if (m.type === 'mode') { THR = m[m.current].threshold; $('thr').value = THR; renderClassRows(); renderTemplates(); drawHist(); }
+    else if (m.type === 'alert') renderAlert(m);
+    else if (m.type === 'event') { EVENTS.unshift(m.event); EVENTS = EVENTS.slice(0, 8); renderEvents(); } else if (m.type === 'match') {
+      applyMatch(m);
+      history.push({ t: m.t, label: m.run.label, score: m.best ? m.best.score : 0 });
+      if (history.length > 720) history.shift();
+      drawHist();
+    }
+  };
+  ws.onclose = () => setTimeout(connect, 1500);
+}
+
+$('thr').onchange = async e => { THR = +e.target.value; await api('POST', '/api/threshold', { value: THR }); renderClassRows(); renderTemplates(); drawHist(); };
+
+// --- создание
+let mode = 'live';
+function tab(m) { mode = m; $('tabLive').classList.toggle('on', m === 'live'); $('tabClip').classList.toggle('on', m === 'clip'); $('fromLive').hidden = m !== 'live'; $('fromClip').hidden = m !== 'clip'; if (m === 'clip') loadClips(); }
+async function loadClips() {
+  const cl = await api('GET', '/api/clips');
+  $('clipSel').innerHTML = cl.map(c => `<option value="${c.id}" data-dur="${c.dur}" data-label="${c.label || ''}">${c.id} · ${c.dur} с · ${esc(LABELS[c.label] || 'без метки')}${c.note ? ' · ' + esc(c.note.slice(0, 50)) : ''}</option>`).join('');
+  $('clipSel').onchange();
+}
+$('clipSel').onchange = () => { const o = $('clipSel').selectedOptions[0]; if (!o) return; $('clipB').placeholder = o.dataset.dur; if (o.dataset.label) $('newLabel').value = o.dataset.label; };
+async function createTpl() {
+  const name = $('newName').value.trim(); if (!name) { $('newName').focus(); return; }
+  const body = { name, label: $('newLabel').value, from: mode };
+  if (mode === 'live') body.sec = +$('liveSec').value;
+  else { body.clip = $('clipSel').value; if ($('clipA').value) body.start = +$('clipA').value; if ($('clipB').value) body.end = +$('clipB').value; }
+  await api('POST', '/api/templates', body);
+  $('newName').value = '';
+}
+
+async function quickMark(kind) {
+  const b = last?.best, label = kind === 'similar' && b ? b.label : null;
+  const note = kind === 'similar' && b ? `«${b.name}» ${b.score.toFixed(0)}%` : '';
+  await api('POST', '/api/marks', { kind, sec: 15, label, note });
+  $('markOk').textContent = 'отмечено ✓ (видно во вкладке «Архив»)'; setTimeout(() => $('markOk').textContent = '', 3000);
+}
+
+// --- классы
+let CLS = [];
+async function loadClasses() {
+  const d = await api('GET', '/api/classes'); CLS = d.items;
+  $('clsTable').innerHTML = `<tr><th></th><th>Название</th><th>Тип</th><th>Взрывной</th><th>Шаблонов</th><th></th></tr>` + CLS.map(c => `<tr>
+    <td><input type="color" value="${c.color}" onchange="patchClass('${c.key}',{color:this.value})" style="width:34px;height:28px;padding:0;border:0;background:none"></td>
+    <td><input class="tname" value="${esc(c.name)}" onchange="patchClass('${c.key}',{name:this.value})"> ${c.builtin ? '<span class="muted small">встроенный</span>' : ''}</td>
+    <td>${c.key === 'ignore' ? '<span class="muted">фон</span>' : `<select onchange="patchClass('${c.key}',{kind:this.value})">
+      <option value="threat" ${c.kind === 'threat' ? 'selected' : ''}>🚨 угроза</option><option value="noise" ${c.kind === 'noise' ? 'selected' : ''}>🔇 помеха</option></select>`}</td>
+    <td>${c.kind === 'threat' ? `<input type="checkbox" ${c.transient ? 'checked' : ''} onchange="patchClass('${c.key}',{transient:this.checked})" title="сравнивать только удар; не бывает на уровне фона">` : ''}</td>
+    <td class="small">${TPL.filter(t => t.label === c.key).length}</td>
+    <td>${c.builtin ? '' : `<button class="icon" onclick="delClass('${c.key}')" title="удалить">✕</button>`}</td></tr>`).join('');
+}
+async function patchClass(key, body) { await api('PATCH', `/api/classes/${key}`, body); location.reload(); }
+async function addClass() {
+  const name = $('ncName').value.trim(); if (!name) return $('ncName').focus();
+  await api('POST', '/api/classes', { name, color: $('ncColor').value, kind: $('ncKind').value, transient: $('ncTrans').checked });
+  location.reload();
+}
+async function delClass(key) {
+  const c = CLS.find(x => x.key === key), n = TPL.filter(t => t.label === key).length;
+  const to = n ? prompt(`Удалить «${c.name}»? Его шаблоны (${n}), события и клипы перейдут в класс (ключ):\n` + CLS.filter(x => x.key !== key).map(x => `${x.key} — ${x.name}`).join('\n'), 'ignore') : 'ignore';
+  if (to === null || (!n && !confirm(`Удалить класс «${c.name}»?`))) return;
+  const r = await api('DELETE', `/api/classes/${key}?move_to=${encodeURIComponent(to)}`);
+  alert(`Удалено. Перенесено: шаблонов ${r.moved.templates}, событий ${r.moved.events}, клипов ${r.moved.clips}`); location.reload();
+}
+$('ncKind').onchange = () => $('ncTrans').disabled = $('ncKind').value !== 'threat';
+$('ncTrans').disabled = true;
+
+connect();
+setTimeout(loadClasses, 800);
+</script>
+</body>
+</html>
